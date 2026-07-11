@@ -32,4 +32,4 @@ MVPにはSupabase Auth、複数PDF、埋め込みテキスト抽出、ページ�
 
 ## Current delivery
 
-Phase 0とPhase 1のみ完了対象。MVP完成とは呼ばない。Phase 2のファイルメタデータ・ヘッダー検証だけ先行実装し、Storage保存・解析は未実装。
+Phase 0〜2を実装済み。private Storage保存、文書/job登録、ページ単位抽出、OCR必要判定、進捗・再試行・削除まで接続した。Knowledge Item以降は未実装であり、MVP完成とは呼ばない。

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 export const PDF_MIME_TYPE = "application/pdf";
+export const PDF_HEADER_BYTES = 5;
+export const MAX_PDF_PAGES = 1_000;
 
 const pdfMetadataSchema = z.object({
   name: z
@@ -40,6 +42,21 @@ export function validatePdfMetadata(input: unknown): PdfValidationResult {
 export function hasPdfHeader(bytes: Uint8Array): boolean {
   const signature = [0x25, 0x50, 0x44, 0x46, 0x2d];
   return signature.every((byte, index) => bytes[index] === byte);
+}
+
+export function validatePdfFile(
+  metadata: unknown,
+  header: Uint8Array,
+): PdfValidationResult {
+  const metadataResult = validatePdfMetadata(metadata);
+  if (!metadataResult.ok) return metadataResult;
+  if (!hasPdfHeader(header)) {
+    return {
+      ok: false,
+      errors: ["PDFヘッダー（%PDF-）を確認できませんでした"],
+    };
+  }
+  return metadataResult;
 }
 
 export function safePdfFilename(filename: string): string {

@@ -2,29 +2,29 @@
 
 ## Runtime boundaries
 
-```text
-Browser UI
-  ├─ Supabase publishable client → Auth / RLS-protected APIs
-  └─ Next route/server boundary
-       ├─ PDF module → private Storage → extraction jobs
-       ├─ AI module → replaceable LearningContentProvider
-       └─ FSRS module → review_states + append-only review_logs
-```
+- Next.js App Router/Vinext provides the UI and Route Handlers.
+- Supabase Auth is the identity provider. Authorization is always rechecked by PostgreSQL RLS and Storage policies.
+- Supabase PostgreSQL is the system of record; `source-pdfs` is a private Storage bucket.
+- Browser code uses only the publishable key. The service-role key is neither required nor bundled into the client.
 
-UIは`app/`と`components/`、ビジネスルールは`features/`、外部境界は`lib/`へ分離する。ブラウザにはpublishable keyのみを渡す。サービスロール、LLMキー、署名URL発行、重いPDF/AI処理はサーバー境界に置く。
+## Phase 2 PDF flow
 
-## Modules
+1. The browser validates each selected file and creates one course.
+2. Each PDF is uploaded to `{user_id}/{course_id}/{document_id}/{safe_filename}` in the private bucket.
+3. `register_pdf_document` atomically inserts the `documents` row and its `extract_text` job.
+4. An authenticated Route Handler downloads the same user's object, repeats MIME/extension/size/header validation, and parses the PDF with the `PdfTextExtractor` adapter.
+5. Every physical page becomes one `document_chunks` row with identical `page_start` and `page_end`. Blank pages are deliberately retained.
+6. Text density classifies scan/image-heavy documents as `needs_review`; Phase 2 does not run OCR.
+7. Job progress is persisted in `processing_jobs` and polled by the upload and materials screens.
 
-- `features/pdf`: ファイル検証、抽出、ページ正規化、チャンク。OCR判定は抽出器の結果型で表現する。
-- `features/knowledge`: Knowledge Item、重複、矛盾、マップ。
-- `features/ai`: provider interface、Zod schema、プロンプト、検証、ジョブ再試行。
-- `features/review`: FSRS adapter、rating mapping、due更新、queue ranking。
-- `lib/supabase`: browser/server/proxy client。データ所有権はRLSが最終境界。
+The processing API uses the caller's authenticated Supabase client. It does not bypass RLS with a service role. PDF bytes and extracted text are never written to application logs and are never interpreted as system instructions.
 
-## Async pipeline
+## Failure and retry model
 
-`processing_jobs`を段階別のチェックポイントとして使う。各段階はidempotentにし、`pending → processing → completed | failed | needs_review | cancelled`を保存する。失敗時は最後に成功した成果を再利用し、対象段階から再開する。長時間処理をHTTPリクエストへ閉じ込めない。
+`processing_jobs.current_step` records the last attempted stage. A retry increments `attempt_count` and resumes safely. If page chunks were already persisted and only finalization failed, the pipeline verifies the saved page count and completes without parsing the PDF again. Earlier failures restart extraction and replace that document's chunks transactionally at the repository boundary.
 
-## Deployment note
+Deletion removes the Storage object first, then deletes the owned `documents` row. Foreign keys cascade to chunks and processing jobs. A partial delete is reported explicitly instead of being shown as successful.
 
-サイト表面はNext.js互換App RouterをSites/Vinextで実行する。永続データは要件どおりSupabaseを使用し、Sites D1/R2は無効のままにする。実運用前にジョブ実行基盤とSupabaseリージョンを決定する。
+## Testability
+
+The parser, repository, and object storage are interfaces. Integration tests use a real generated PDF and the real `unpdf` parser with in-memory adapters, so upload-to-page-persistence, OCR classification, and retry are testable without Supabase credentials. A configured Supabase project is still required for two-user RLS/Storage integration validation.

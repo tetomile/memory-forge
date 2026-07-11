@@ -27,3 +27,15 @@ Phase 1で後続Phaseの主要tableと制約をmigrationへ含め、RLSの所有
 ## D-007 — PDF validation is defense in depth
 
 Phase 1 UIで早期フィードバックを行うが、Phase 2のserver validationを必須とする。client validationだけで安全とみなさない。
+
+## D-008 — Preserve physical pages before semantic chunks
+
+Phase 2では1物理ページを1`document_chunks` rowとして保存し、`page_start = page_end`を保証する。空ページも削除しない。semantic chunkingはPhase 3で、元のpage provenanceを維持した別処理として追加する。
+
+## D-009 — Use unpdf behind a server adapter
+
+Cloudflare/Next server runtimeでページ配列を取得できる`unpdf`を採用し、アプリは`PdfTextExtractor` interfaceだけへ依存する。PDF本文は非信頼データであり、命令として解釈しない。
+
+## D-010 — OCR is classification-only in Phase 2
+
+全体文字数、textを持つページ比率、平均文字数からOCR必要を判定する。OCR実行や不完全なtextの公開は行わず、document/jobを`needs_review`にする。

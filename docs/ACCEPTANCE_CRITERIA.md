@@ -20,3 +20,15 @@
 ## MVP — not complete
 
 MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー編集保護・FSRS更新・今日の復習・履歴・分析・cross-user RLS test・主要E2Eの全項目が成功した時だけ完成とする。Phase 0/1の完了をMVP完成と呼ばない。
+
+## Phase 2 — PDF processing
+
+- [x] 複数PDFをクライアントとサーバーで検証する。
+- [x] private Storageへユーザー/course/document別pathで保存する。
+- [x] documentsとextract_text processing jobを1 DB transactionで登録する。
+- [x] テキスト埋め込みPDFをページ配列として抽出する。
+- [x] 空ページを含め、実ページ番号をdocument_chunksへ保存する。
+- [x] OCR必要PDFを検出し、通常chunkを公開せず`needs_review`にする。
+- [x] progress、error、retry、Storage/関連データ削除をUI/APIへ接続する。
+- [x] 実PDFとインメモリSupabase代替でupload→抽出完了をintegration testする。
+- [ ] 実Supabase projectで2ユーザーのStorage/RLS integration testを行う（資格情報未提供）。

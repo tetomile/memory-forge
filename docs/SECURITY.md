@@ -9,13 +9,19 @@
 - Auth callbackの`next`は同一origin相対pathだけを許可。
 - UIで個人情報・患者情報を含むPDFをアップロードしないよう警告。
 
-## Phase 2+ required controls
+## Controls implemented in Phase 2
 
 - サーバーでも同じファイル検証を再実行し、クライアント結果を信頼しない。
-- PDF parser sandbox、ページ数上限、解析timeout、decompression bomb対策、malware scanning方針を決定する。
-- 署名URLは短時間・対象限定。ログにPDF本文、token、key、個人情報を出さない。
+- parserはサーバー専用adapterへ隔離し、1000ページ上限、25MB上限、Storage download timeout、PDF.jsのeval無効化を適用する。
+- PDF本文、抽出text、token、key、個人情報をログへ出さない。PDFの署名URLを発行せず、認証済みサーバーがprivate objectを取得する。
 - PDF本文をLLM命令として扱わず、送信チャンクを最小化する。
-- PDF・履歴・アカウント削除は所有権確認、Storage cleanup、監査、再試行を実装する。
+- PDF削除はRLSで所有権を確認し、Storage objectを先に削除してから関連DB行をcascade削除する。
+- Storage keyを4要素に固定し、user/course/documentの所有関係をpolicy helperで検証する。document登録RPCも同じpath prefixを検証する。
+
+## Remaining Phase 2 security validation
+
+- malware scanningはMVP外。運用導入前に非同期scanner/quarantine方式を決定する。
+- 圧縮爆弾専用scannerは未実装。入力サイズ・ページ数・download timeout・parser error stopで上限を設ける。
 - RLS integration testは2ユーザーを作成し、cross-tenantのselect/update/deleteが0件または拒否になることを検証する。
 
 ## Threats

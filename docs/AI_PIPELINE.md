@@ -15,8 +15,8 @@ interface LearningContentProvider {
 ## Stages
 
 1. upload / file validation
-2. text extraction and per-page persistence
-3. heading detection and semantic chunks
+2. text extraction and physical-page persistence (Phase 2 complete; blank pages retained)
+3. heading detection and semantic chunks (Phase 3)
 4. Knowledge Item extraction
 5. duplicate and contradiction detection
 6. Knowledge Map
@@ -28,6 +28,8 @@ interface LearningContentProvider {
 12. publish
 
 各成果はZodでparseしてから保存する。page rangeの逆転、空の抜粋、範囲外のページ、根拠チャンク不在をアプリ検証でも拒否する。低確信度、文書間矛盾、検証不一致は`needs_review`とし、自動公開しない。
+
+Phase 2のOCR判定では空のpage chunkをページ存在証明として許可する。Phase 3以降のAI入力・根拠として空chunkを使うことはできない。
 
 ## Trust and edit safety
 

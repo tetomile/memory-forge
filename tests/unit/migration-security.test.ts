@@ -8,6 +8,13 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+const phase2Migration = readFileSync(
+  new URL(
+    "../../supabase/migrations/20260711120000_phase2_pdf_pipeline.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 const userOwnedTables = [
   "profiles",
@@ -53,5 +60,24 @@ describe("initial migration security invariants", () => {
     expect(migration).toContain("review_logs_insert_own");
     expect(migration).not.toContain("review_logs_update_own");
     expect(migration).not.toContain("review_logs_delete_own");
+  });
+
+  it("strengthens Phase 2 document and Storage ownership", () => {
+    expect(phase2Migration).toContain("create policy documents_insert_own");
+    expect(phase2Migration).toContain("storage_path like (select auth.uid())::text || '/%'");
+    expect(phase2Migration).toContain("public.owns_pdf_object_path(name)");
+    expect(phase2Migration).toContain("owner_id = (select auth.uid())::text");
+  });
+
+  it("registers document and extraction job in one database function", () => {
+    expect(phase2Migration).toContain("function public.register_pdf_document");
+    expect(phase2Migration).toContain("insert into public.documents");
+    expect(phase2Migration).toContain("insert into public.processing_jobs");
+  });
+
+  it("allows page-preserving empty chunks and cascade deletion", () => {
+    expect(phase2Migration).toContain("document_chunks_raw_content_check");
+    expect(phase2Migration).toContain("document_chunks_page_range_unique");
+    expect(phase2Migration.match(/on delete cascade;/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -23,6 +23,7 @@
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "react-hook-form": "7.81.0",
+    "unpdf": "1.6.2",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -36,6 +37,7 @@
     "@vitest/coverage-v8": "4.1.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.10",
+    "pdf-lib": "1.17.1",
     "react-server-dom-webpack": "19.2.6",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",

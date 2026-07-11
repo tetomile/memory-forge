@@ -1,4 +1,10 @@
-import { PhasePlaceholder } from "@/components/layout/PhasePlaceholder";
+import { AppShell } from "@/components/layout/AppShell";
+import { MaterialsList } from "@/components/materials/MaterialsList";
+
 export default function MaterialsPage() {
-  return <PhasePlaceholder eyebrow="Library" title="教材" phase="Phase 2–4" description="PDF処理、Knowledge Item、生成問題の実装後に、教材ごとの根拠・状態・編集導線を表示します。" />;
+  return (
+    <AppShell eyebrow="Library" title="教材とPDF">
+      <MaterialsList />
+    </AppShell>
+  );
 }
