@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  ExternalLink,
+  EyeOff,
+  FileText,
+  LoaderCircle,
+  RotateCcw,
+  Save,
+  Trash2,
+} from "lucide-react";
+import { z } from "zod";
+import { SetupNotice } from "@/components/ui/SetupNotice";
+import {
+  learningObjectStatusSchema,
+  learningObjectTypeSchema,
+  learningObjectValidationStatusSchema,
+  regenerationScopeSchema,
+} from "@/features/learning/schema";
+import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
+import {
+  actOnLearningObjects,
+  editLearningObject,
+  openLearningObjectSource,
+  regenerateLearningObject,
+} from "@/lib/supabase/learning-client";
+import { createClient } from "@/lib/supabase/client";
+
+const detailSchema = z.object({
+  id: z.uuid(),
+  type: learningObjectTypeSchema,
+  prompt: z.string(),
+  answer: z.string(),
+  accepted_answers: z.array(z.string()),
+  explanation: z.string(),
+  hint: z.string().nullable(),
+  misconception: z.string().nullable(),
+  importance: knowledgeImportanceSchema,
+  estimated_difficulty: z.number(),
+  ai_confidence: z.number(),
+  validation_status: learningObjectValidationStatusSchema,
+  validation_issues: z.array(z.string()),
+  source_page_start: z.number().int().positive(),
+  source_page_end: z.number().int().positive(),
+  source_excerpt: z.string(),
+  source_chunk_ids: z.array(z.uuid()),
+  status: learningObjectStatusSchema,
+  user_edited: z.boolean(),
+  is_regeneration_candidate: z.boolean(),
+  generated_at: z.string(),
+  updated_at: z.string(),
+  knowledge_item: z.object({ title: z.string() }),
+  source_document: z.object({ filename: z.string() }),
+});
+
+const revisionSchema = z.object({
+  id: z.uuid(),
+  previous_data: z.record(z.string(), z.unknown()),
+  change_reason: z.string(),
+  created_at: z.string(),
+});
+
+type Detail = z.infer<typeof detailSchema>;
+
+const DETAIL_SELECT: string = `
+  id, type, prompt, answer, accepted_answers, explanation, hint, misconception,
+  importance, estimated_difficulty, ai_confidence, validation_status,
+  validation_issues, source_page_start, source_page_end, source_excerpt,
+  source_chunk_ids, status, user_edited, is_regeneration_candidate,
+  generated_at, updated_at,
+  knowledge_item:knowledge_items!learning_objects_knowledge_item_id_fkey(title),
+  source_document:documents!learning_objects_source_document_id_fkey(filename)
+`;
+
+export function LearningObjectDetail({ objectId }: { objectId: string }) {
+  const supabase = createClient();
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [revisions, setRevisions] = useState<z.infer<typeof revisionSchema>[]>([]);
+  const [loading, setLoading] = useState(Boolean(supabase));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [acceptedAnswers, setAcceptedAnswers] = useState("");
+
+  const load = useCallback(async () => {
+    if (!supabase) return;
+    setLoading(true);
+    try {
+      const [objectResult, revisionResult] = await Promise.all([
+        supabase.from("learning_objects").select(DETAIL_SELECT).eq("id", objectId).maybeSingle(),
+        supabase.from("learning_object_revisions").select("id, previous_data, change_reason, created_at").eq("learning_object_id", objectId).order("created_at", { ascending: false }).limit(20),
+      ]);
+      if (objectResult.error) throw new Error(`問題を取得できませんでした: ${objectResult.error.message}`);
+      if (!objectResult.data) throw new Error("問題が見つかりません");
+      if (revisionResult.error) throw new Error(`更新履歴を取得できませんでした: ${revisionResult.error.message}`);
+      const parsed = detailSchema.safeParse(objectResult.data as unknown);
+      const parsedRevisions = z.array(revisionSchema).safeParse(revisionResult.data as unknown);
+      if (!parsed.success || !parsedRevisions.success) throw new Error("問題詳細データの形式が不正です");
+      setDetail(parsed.data);
+      setAcceptedAnswers(parsed.data.accepted_answers.join("\n"));
+      setRevisions(parsedRevisions.data);
+      setError(null);
+    } catch (loadError: unknown) {
+      setError(loadError instanceof Error ? loadError.message : "問題詳細を読み込めませんでした");
+    } finally {
+      setLoading(false);
+    }
+  }, [objectId, supabase]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function save() {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      await editLearningObject({
+        objectId: detail.id,
+        type: detail.type,
+        prompt: detail.prompt,
+        answer: detail.answer,
+        acceptedAnswers: acceptedAnswers.split("\n").map((value) => value.trim()).filter(Boolean),
+        explanation: detail.explanation,
+        hint: detail.hint,
+        misconception: detail.misconception,
+        importance: detail.importance,
+        status: detail.status === "deleted" ? "needs_review" : detail.status,
+      });
+      await load();
+    } catch (saveError: unknown) {
+      setError(saveError instanceof Error ? saveError.message : "保存に失敗しました");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function act(action: "approve" | "hide" | "delete") {
+    if (!detail) return;
+    if (action === "delete" && !window.confirm("この問題を削除しますか？")) return;
+    setBusy(true);
+    try {
+      await actOnLearningObjects([detail.id], action);
+      await load();
+    } catch (actionError: unknown) {
+      setError(actionError instanceof Error ? actionError.message : "操作に失敗しました");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function regenerate(scope: Exclude<z.infer<typeof regenerationScopeSchema>, "knowledge_item">) {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      const ids = await regenerateLearningObject({ target: "object", objectId: detail.id, scope });
+      if (ids[0]) window.location.assign(`/questions/${ids[0]}`);
+    } catch (regenerationError: unknown) {
+      setError(regenerationError instanceof Error ? regenerationError.message : "再生成に失敗しました");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openSource() {
+    if (!detail) return;
+    try {
+      await openLearningObjectSource(detail.id);
+    } catch (sourceError: unknown) {
+      setError(sourceError instanceof Error ? sourceError.message : "PDFを開けませんでした");
+    }
+  }
+
+  if (!supabase) return <SetupNotice />;
+  if (loading) return <div className="panel grid min-h-72 place-items-center"><LoaderCircle className="animate-spin" size={20} /></div>;
+  if (!detail) return <div className="panel p-6"><p role="alert" className="text-sm text-red-700">{error ?? "問題が見つかりません"}</p></div>;
+
+  return (
+    <div className="space-y-5">
+      <Link className="button-ghost min-h-9 px-3 py-1 text-xs" href="/questions"><ArrowLeft size={15} />問題一覧へ</Link>
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800" role="alert">{error}</div>}
+      <section className="panel p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap gap-2">
+              <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : "Cloze"}</Badge>
+              <Badge>{detail.status}</Badge>
+              <Badge>{detail.validation_status}</Badge>
+              {detail.is_regeneration_candidate && <Badge>再生成候補</Badge>}
+              {detail.user_edited && <Badge>編集済み</Badge>}
+            </div>
+            <p className="mt-3 text-xs text-[var(--muted)]">{detail.knowledge_item.title} · confidence {Math.round(detail.ai_confidence * 100)}% · difficulty {Math.round(detail.estimated_difficulty * 100)}%</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void act("approve")}><Check size={14} />承認</button>
+            <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void act("hide")}><EyeOff size={14} />非公開</button>
+            <button className="icon-button" type="button" disabled={busy} aria-label="問題を削除" onClick={() => void act("delete")}><Trash2 size={15} /></button>
+          </div>
+        </div>
+      </section>
+
+      <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FieldSelect label="形式" value={detail.type} onChange={(value) => setDetail({ ...detail, type: learningObjectTypeSchema.parse(value) })} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }]} />
+          <FieldSelect label="重要度" value={detail.importance} onChange={(value) => setDetail({ ...detail, importance: knowledgeImportanceSchema.parse(value) })} options={["essential", "important", "standard", "advanced", "excluded"].map((value) => ({ value, label: value }))} />
+          <FieldSelect label="状態" value={detail.status === "deleted" ? "needs_review" : detail.status} onChange={(value) => setDetail({ ...detail, status: learningObjectStatusSchema.parse(value) })} options={["draft", "needs_review", "approved", "hidden"].map((value) => ({ value, label: value }))} />
+        </div>
+        <Field label={detail.type === "cloze" ? "問題文（空欄は{{blank}}）" : "問題文"} value={detail.prompt} onChange={(value) => setDetail({ ...detail, prompt: value })} multiline />
+        <Field label="答え" value={detail.answer} onChange={(value) => setDetail({ ...detail, answer: value })} />
+        <Field label="許容解答（1行1件）" value={acceptedAnswers} onChange={setAcceptedAnswers} multiline />
+        <Field label="解説" value={detail.explanation} onChange={(value) => setDetail({ ...detail, explanation: value })} multiline />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="ヒント" value={detail.hint ?? ""} onChange={(value) => setDetail({ ...detail, hint: value || null })} multiline />
+          <Field label="よくある誤解" value={detail.misconception ?? ""} onChange={(value) => setDetail({ ...detail, misconception: value || null })} multiline />
+        </div>
+        <p className="text-[11px] leading-5 text-[var(--muted)]">編集するとuserEditedがtrueになり、状態は要確認へ戻ります。AIの再処理はこの内容を上書きしません。</p>
+        <button className="button-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" size={16} /> : <Save size={16} />}編集内容を保存</button>
+      </form>
+
+      <section className="panel p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <FileText className="mt-0.5 text-[var(--accent-deep)]" size={18} />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">元PDF根拠</h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">{detail.source_document.filename} · p.{detail.source_page_start === detail.source_page_end ? detail.source_page_start : `${detail.source_page_start}–${detail.source_page_end}`} · {detail.source_chunk_ids.length} chunks</p>
+            <blockquote className="mt-4 border-l-2 border-[var(--accent)] pl-4 text-sm leading-7">{detail.source_excerpt}</blockquote>
+            <button className="button-secondary mt-4 text-xs" type="button" onClick={() => void openSource()}><ExternalLink size={14} />該当ページを開く（5分間有効）</button>
+          </div>
+        </div>
+      </section>
+
+      {detail.validation_issues.length > 0 && <section className="rounded-xl border border-amber-200 bg-amber-50 p-5"><h2 className="text-sm font-semibold text-amber-900">品質検証結果</h2><ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-amber-900">{detail.validation_issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></section>}
+
+      <section className="panel p-5 sm:p-6">
+        <h2 className="font-semibold">再生成</h2>
+        <p className="mt-1 text-xs leading-5 text-[var(--muted)]">既存問題は変更せず、新しい要確認候補として保存します。</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {regenerationOptions.map((option) => <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} key={option.value} onClick={() => void regenerate(option.value)}><RotateCcw size={14} />{option.label}</button>)}
+        </div>
+      </section>
+
+      <section className="panel p-5 sm:p-6">
+        <h2 className="font-semibold">更新履歴</h2>
+        {revisions.length === 0 ? <p className="mt-3 text-xs text-[var(--muted)]">編集前履歴はまだありません。</p> : <div className="mt-4 space-y-2">{revisions.map((revision) => <details className="rounded-xl border border-[var(--line)] p-3" key={revision.id}><summary className="cursor-pointer text-xs font-semibold">{new Date(revision.created_at).toLocaleString("ja-JP")} · {revision.change_reason}</summary><pre className="mt-3 overflow-auto whitespace-pre-wrap text-[10px] leading-5 text-[var(--muted)]">{JSON.stringify(revision.previous_data, null, 2)}</pre></details>)}</div>}
+      </section>
+    </div>
+  );
+}
+
+const regenerationOptions = [
+  { value: "full", label: "全体を再生成" },
+  { value: "force_atomic_qa", label: "Atomic Q&A" },
+  { value: "force_cloze", label: "Cloze" },
+  { value: "prompt_only", label: "問題文だけ改善" },
+  { value: "explanation_only", label: "解説だけ改善" },
+] as const;
+
+function Badge({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{children}</span>;
+}
+
+function Field({ label, value, onChange, multiline = false }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean }) {
+  return <label className="block space-y-1.5"><span className="form-label">{label}</span>{multiline ? <textarea className="form-input min-h-28 resize-y" value={value} onChange={(event) => onChange(event.target.value)} required /> : <input className="form-input" value={value} onChange={(event) => onChange(event.target.value)} required />}</label>;
+}
+
+function FieldSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: readonly { value: string; label: string }[] }) {
+  return <label className="block space-y-1.5"><span className="form-label">{label}</span><select className="form-input" value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+}

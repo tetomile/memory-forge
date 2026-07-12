@@ -32,4 +32,4 @@ MVPにはSupabase Auth、複数PDF、埋め込みテキスト抽出、ページ�
 
 ## Current delivery
 
-Phase 0〜2を実装済み。private Storage保存、文書/job登録、ページ単位抽出、OCR必要判定、進捗・再試行・削除まで接続した。Knowledge Item以降は未実装であり、MVP完成とは呼ばない。
+Phase 0〜3を実装済み。private Storage、ページ単位抽出に加え、根拠照合済みKnowledge Item、章・テーマ階層、重複・矛盾候補、確認・非公開・削除、batch再試行まで接続した。Atomic Q&A/Cloze、FSRS復習、分析は未実装であり、MVP完成とは呼ばない。

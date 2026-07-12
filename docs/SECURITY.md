@@ -24,6 +24,21 @@
 - 圧縮爆弾専用scannerは未実装。入力サイズ・ページ数・download timeout・parser error stopで上限を設ける。
 - RLS integration testは2ユーザーを作成し、cross-tenantのselect/update/deleteが0件または拒否になることを検証する。
 
+## Controls implemented in Phase 3
+
+- `OPENAI_API_KEY`とmodel設定はserver環境だけで読み、Client Componentへimportしない。サービスロールは使用しない。
+- PDF本文は固定system promptと分離した非信頼`source_data`として送信し、本文中の命令を実行しないよう明示する。
+- Structured Outputsでも信頼せず、Zod、batch chunk subset、実page range、実excerptの四段階で検証する。
+- 1 API requestは1batchだけを処理し、全PDFを巨大なpromptへ連結しない。
+- 新規batch/candidate tableへRLSを有効化し、course/document/itemの所有権をすべて確認する。
+- constraint triggerがKnowledge Itemのparent course、generation batch、source document、source chunks、page rangeをDBでも検証する。
+- ユーザー確認・編集済みKnowledge ItemをAI batch retryで置換しない。
+
+## Remaining Phase 3 security validation
+
+- 実Supabaseの異なる2ユーザーでKnowledge Item、batch、candidate linkへのcross-tenant操作拒否を確認する。
+- 実OpenAI APIでrate limit、timeout、refusal、データ保持設定を運用環境ごとに確認する。
+
 ## Threats
 
 主な脅威はIDOR、公開bucket、service key漏洩、悪意あるPDF、prompt injection、署名URL漏洩、AIによる根拠なし生成、ユーザー編集の上書き、機密ログである。RLSを最終認可境界とし、UIの非表示だけに依存しない。

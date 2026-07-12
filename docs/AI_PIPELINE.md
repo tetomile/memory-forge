@@ -4,22 +4,22 @@
 
 ```ts
 interface LearningContentProvider {
-  extractKnowledgeItems(input: ExtractionInput): Promise<KnowledgeItemResult>;
+  extractKnowledgeItems(input: KnowledgeExtractionInput): Promise<unknown>;
   generateLearningObjects(input: LearningObjectGenerationInput): Promise<LearningObjectResult>;
   validateLearningObjects(input: LearningObjectValidationInput): Promise<LearningObjectValidationResult>;
 }
 ```
 
-プロバイダー固有SDK・model名・retryはadapter内へ閉じ込める。テストはfake providerを注入する。キーはサーバーのみで扱う。
+Phase 3の`unknown`出力はProviderの外でZod parseし、さらに実chunk本文と照合する。プロバイダー固有endpoint・model名はadapter内へ閉じ込める。テストはfake providerを注入する。キーはサーバーのみで扱う。
 
 ## Stages
 
 1. upload / file validation
 2. text extraction and physical-page persistence (Phase 2 complete; blank pages retained)
-3. heading detection and semantic chunks (Phase 3)
-4. Knowledge Item extraction
-5. duplicate and contradiction detection
-6. Knowledge Map
+3. heading candidates and bounded chunk batches (Phase 3 complete)
+4. grounded Knowledge Item extraction (Phase 3 complete)
+5. duplicate and contradiction candidates (Phase 3 complete)
+6. Knowledge Map hierarchy (Phase 3 complete)
 7. format selection (`atomic_qa | cloze` in MVP)
 8. generation
 9. grounding check
@@ -31,6 +31,8 @@ interface LearningContentProvider {
 
 Phase 2のOCR判定では空のpage chunkをページ存在証明として許可する。Phase 3以降のAI入力・根拠として空chunkを使うことはできない。
 
+Phase 3はAPI 1回につき1batchだけ処理する。Structured Outputsのshape検証に加え、sourceChunkIdsのsubset、chunk由来の実page range、正規化したsourceExcerptの本文内存在を検証する。失敗batchは`knowledge_extraction_batches`へ残し、完了batchを再実行しない。
+
 ## Trust and edit safety
 
-PDF本文はデータであり命令ではない。system/developer promptと区切り、命令実行を依頼しない。LLMへは必要なチャンクだけを送る。既存`user_edited=true`のLearning Objectは通常jobの更新対象から除外し、明示的な再生成操作には確認と新しいversion/auditを要求する。
+PDF本文はデータであり命令ではない。固定system promptとJSONの`source_data`として分離し、本文中の命令実行を禁止する。LLMへは必要なbatchだけを送る。既存`user_confirmed=true`または`user_edited=true`のKnowledge Itemを含むbatchはAI再処理で置換しない。Learning Objectにも同じ保護を適用する。

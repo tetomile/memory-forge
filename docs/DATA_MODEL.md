@@ -8,6 +8,8 @@ auth.users 1─N courses 1─N documents 1─N document_chunks
                   └─N knowledge_items ─N learning_objects
 auth.users 1─N review_states / review_logs / study_sessions
 documents 1─N processing_jobs
+processing_jobs 1─N knowledge_extraction_batches 1─N knowledge_items
+knowledge_items N─N duplicate/contradiction candidates
 ```
 
 Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_item_sources`で正規化する。Learning Objectは単一の主文書・ページ・抜粋に加え、`source_chunk_ids`で複数根拠を保持する。
@@ -19,6 +21,11 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - Storage objectとDB行はDB外部キーで結べないため、削除サービスがStorageを先に削除し、失敗を再試行可能に記録する。
 - `documents.text_character_count`と`text_page_count`でOCR判定結果を追跡する。
 - Phase 2のpage chunkは必ず`page_start = page_end = PDF実ページ番号`とし、空ページも空文字chunkとして保存する。ページ番号を圧縮しない。
+- Phase 3のKnowledge Itemは`source_document_id`、`source_page_start/end`、`source_excerpt`、`source_chunk_ids`と正規化joinの両方を保持する。constraint triggerがdocument・page・chunk整合性を検証する。
+- `knowledge_extraction_batches`はjob、document、course、batch index、input hash、chunk IDs、page range、attempt/errorを保存し、失敗範囲retryのcheckpointにする。
+- Knowledge Item statusは`draft | needs_review | approved | hidden | deleted`。importanceは`excluded`を追加する。
+- hierarchyは`chapter | heading | theme | concept`、`parent_id`、`hierarchy_path`で保持する。parentは同一courseに制約する。
+- 重複・矛盾は`knowledge_item_candidate_links`へ候補として保存し、どちらを正しいとするか自動決定しない。
 - document削除はKnowledge Item、Learning Object、chunk、jobへcascadeする。Storageは先に削除する。
 - `review_states`は`(user_id, learning_object_id)`で一意。FSRSが必要とするstate、difficulty、stability、retrievability、due、last review、scheduled/elapsed days、reps、lapsesを欠損させない。
 - review logは監査可能な追記型。修正判定は別列に保存し、過去値を書き換えない。

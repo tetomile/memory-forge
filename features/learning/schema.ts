@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
+
+export const learningObjectTypeSchema = z.enum(["atomic_qa", "cloze"]);
+export const learningObjectValidationStatusSchema = z.enum([
+  "pending",
+  "valid",
+  "needs_review",
+  "rejected",
+]);
+export const learningObjectStatusSchema = z.enum([
+  "draft",
+  "needs_review",
+  "approved",
+  "hidden",
+  "deleted",
+]);
+export const regenerationScopeSchema = z.enum([
+  "full",
+  "knowledge_item",
+  "force_atomic_qa",
+  "force_cloze",
+  "prompt_only",
+  "explanation_only",
+]);
+
+export const learningObjectCandidateSchema = z.object({
+  localId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  type: learningObjectTypeSchema,
+  prompt: z.string().trim().min(1).max(2000),
+  answer: z.string().trim().min(1).max(1000),
+  acceptedAnswers: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
+  explanation: z.string().trim().min(1).max(4000),
+  hint: z.string().trim().min(1).max(1000).nullable(),
+  misconception: z.string().trim().min(1).max(2000).nullable(),
+  importance: knowledgeImportanceSchema,
+  estimatedDifficulty: z.number().min(0).max(1),
+  aiConfidence: z.number().min(0).max(1),
+  sourceDocumentId: z.uuid(),
+  sourcePageStart: z.number().int().positive(),
+  sourcePageEnd: z.number().int().positive(),
+  sourceExcerpt: z.string().trim().min(1).max(2000),
+  sourceChunkIds: z.array(z.uuid()).min(1).max(24),
+}).superRefine((value, context) => {
+  if (value.sourcePageEnd < value.sourcePageStart) {
+    context.addIssue({
+      code: "custom",
+      path: ["sourcePageEnd"],
+      message: "sourcePageEnd must be greater than or equal to sourcePageStart",
+    });
+  }
+  const blankCount = value.prompt.split("{{blank}}").length - 1;
+  if (value.type === "cloze" && blankCount !== 1) {
+    context.addIssue({
+      code: "custom",
+      path: ["prompt"],
+      message: "Cloze prompt must contain exactly one {{blank}} placeholder",
+    });
+  }
+  if (value.type === "atomic_qa" && blankCount !== 0) {
+    context.addIssue({
+      code: "custom",
+      path: ["prompt"],
+      message: "Atomic Q&A prompt cannot contain a {{blank}} placeholder",
+    });
+  }
+});
+
+export const learningObjectGenerationOutputSchema = z.object({
+  objects: z.array(learningObjectCandidateSchema).min(1).max(4),
+});
+
+export const learningObjectValidationResultSchema = z.object({
+  localId: z.string().min(1).max(64),
+  verdict: z.enum(["valid", "needs_review", "rejected"]),
+  issues: z.array(z.string().trim().min(1).max(300)).max(20),
+});
+
+export const learningObjectValidationOutputSchema = z.object({
+  results: z.array(learningObjectValidationResultSchema).min(1).max(4),
+});
+
+export const learningObjectSchema = z.object({
+  id: z.uuid(),
+  knowledgeItemId: z.uuid(),
+  type: learningObjectTypeSchema,
+  prompt: z.string().min(1),
+  answer: z.string().min(1),
+  acceptedAnswers: z.array(z.string()),
+  explanation: z.string().min(1),
+  hint: z.string().nullable(),
+  misconception: z.string().nullable(),
+  importance: knowledgeImportanceSchema,
+  estimatedDifficulty: z.number().min(0).max(1),
+  aiConfidence: z.number().min(0).max(1),
+  validationStatus: learningObjectValidationStatusSchema,
+  validationIssues: z.array(z.string()),
+  sourceDocumentId: z.uuid(),
+  sourcePageStart: z.number().int().positive(),
+  sourcePageEnd: z.number().int().positive(),
+  sourceExcerpt: z.string().min(1),
+  sourceChunkIds: z.array(z.uuid()).min(1),
+  status: learningObjectStatusSchema,
+  userEdited: z.boolean(),
+  generatedAt: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type LearningObjectCandidate = z.infer<typeof learningObjectCandidateSchema>;
+export type LearningObjectGenerationOutput = z.infer<typeof learningObjectGenerationOutputSchema>;
+export type LearningObjectValidationOutput = z.infer<typeof learningObjectValidationOutputSchema>;
+export type LearningObject = z.infer<typeof learningObjectSchema>;
+export type LearningObjectType = z.infer<typeof learningObjectTypeSchema>;
+export type LearningObjectValidationStatus = z.infer<typeof learningObjectValidationStatusSchema>;
+export type LearningObjectStatus = z.infer<typeof learningObjectStatusSchema>;
+export type RegenerationScope = z.infer<typeof regenerationScopeSchema>;

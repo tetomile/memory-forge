@@ -1,0 +1,54 @@
+import {
+  normalizeAcceptedAnswers,
+  normalizeLearningText,
+  normalizePrompt,
+} from "@/features/learning/quality";
+import type {
+  LearningObjectStatus,
+  LearningObjectType,
+} from "@/features/learning/schema";
+import type { KnowledgeExtractionCandidate } from "@/features/knowledge/schema";
+
+export type EditableLearningObjectInput = {
+  type: LearningObjectType;
+  prompt: string;
+  answer: string;
+  acceptedAnswers: readonly string[];
+  explanation: string;
+  hint: string | null;
+  misconception: string | null;
+  importance: KnowledgeExtractionCandidate["importance"];
+  status: Exclude<LearningObjectStatus, "deleted">;
+};
+
+export function learningObjectActionUpdate(action: "approve" | "hide" | "delete") {
+  if (action === "approve") return { status: "approved" as const, user_confirmed: true };
+  if (action === "hide") return { status: "hidden" as const };
+  return { status: "deleted" as const };
+}
+
+export function learningObjectEditUpdate(input: EditableLearningObjectInput) {
+  return {
+    type: input.type,
+    prompt: input.prompt.trim(),
+    normalized_prompt: normalizePrompt(input.prompt),
+    answer: input.answer.trim(),
+    normalized_answer: normalizeLearningText(input.answer),
+    accepted_answers: normalizeAcceptedAnswers(input.answer, input.acceptedAnswers),
+    explanation: input.explanation.trim(),
+    hint: input.hint?.trim() || null,
+    misconception: input.misconception?.trim() || null,
+    importance: input.importance,
+    status: "needs_review" as const,
+    validation_status: "needs_review" as const,
+    validation_issues: ["user_edit: ユーザー編集後の再確認が必要です"],
+    user_edited: true,
+    user_confirmed: false,
+  };
+}
+
+export function mayReplaceGeneratedObjects(
+  existing: readonly { userEdited: boolean; userConfirmed: boolean; status: LearningObjectStatus }[],
+): boolean {
+  return existing.every((object) => !object.userEdited && !object.userConfirmed && object.status !== "approved");
+}

@@ -28,3 +28,14 @@ Deletion removes the Storage object first, then deletes the owned `documents` ro
 ## Testability
 
 The parser, repository, and object storage are interfaces. Integration tests use a real generated PDF and the real `unpdf` parser with in-memory adapters, so upload-to-page-persistence, OCR classification, and retry are testable without Supabase credentials. A configured Supabase project is still required for two-user RLS/Storage integration validation.
+
+## Phase 3 Knowledge flow
+
+1. Completed page chunks are split into bounded segments and approximately 12,000-character batches without changing their physical page or chunk IDs.
+2. One authenticated API request processes one batch through the replaceable `LearningContentProvider`.
+3. OpenAI Structured Outputs are treated as `unknown`, parsed by Zod, then grounded against the actual batch chunks, page range, and exact excerpt.
+4. Items, source joins, hierarchy, prerequisite/related joins, and batch status are persisted through the caller's RLS-protected Supabase client.
+5. Completed batches are checkpoints. Retries only run pending/failed batches, and protected user-confirmed or user-edited batches are never replaced.
+6. A separate detector records duplicate/contradiction candidates and marks unconfirmed items for review without selecting a winner.
+
+No embedding/vector store is introduced in Phase 3. Detection uses normalized text, character n-gram similarity, evidence similarity, numbers, and polarity signals behind an exchangeable detector interface.

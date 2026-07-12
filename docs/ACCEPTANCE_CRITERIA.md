@@ -32,3 +32,17 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] progress、error、retry、Storage/関連データ削除をUI/APIへ接続する。
 - [x] 実PDFとインメモリSupabase代替でupload→抽出完了をintegration testする。
 - [ ] 実Supabase projectで2ユーザーのStorage/RLS integration testを行う（資格情報未提供）。
+
+## Phase 3 — grounded Knowledge Items
+
+- [x] document_chunksを物理ページ・chunk IDを保持した小batchへ分割する。
+- [x] LLM Structured OutputsをZodで検証し、自由文章を直接保存しない。
+- [x] source document、実page range、実excerpt、source chunk IDsを保存前に照合する。
+- [x] 章・見出し・テーマ・概念とparentId、前提・関連joinを保存できる。
+- [x] confidence、importance、estimated difficulty、categoryを保存する。
+- [x] 低confidence、重複候補、矛盾候補を自動確定せず`needs_review`にする。
+- [x] batch段階保存、失敗範囲retry、ユーザー確認・編集保護を実装する。
+- [x] 一覧、章・テーマfilter、根拠表示、確認、非公開、論理削除を接続する。
+- [x] fake ProviderとインメモリRepositoryで失敗batchだけのretryをintegration testする。
+- [ ] 実OpenAI APIで生成品質・refusal・rate limitを検証する（API key未提供）。
+- [ ] 実Supabase projectで2ユーザーのKnowledge Item RLS integration testを行う（資格情報未提供）。

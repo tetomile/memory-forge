@@ -39,3 +39,19 @@ Cloudflare/Next server runtimeでページ配列を取得できる`unpdf`を採�
 ## D-010 — OCR is classification-only in Phase 2
 
 全体文字数、textを持つページ比率、平均文字数からOCR必要を判定する。OCR実行や不完全なtextの公開は行わず、document/jobを`needs_review`にする。
+
+## D-011 — Strict output plus independent grounding
+
+Responses APIのstrict JSON Schema出力を使うが、それ自体を信頼境界にしない。Providerは`unknown`を返し、Zod、chunk ID、実page、実excerptをアプリ側で照合してから保存する。
+
+## D-012 — One persisted batch per request
+
+document_chunksを最大約12,000文字へ分割し、HTTP request 1回につき1batchだけ処理する。batch statusとinput hashを永続化し、失敗範囲だけ再試行する。
+
+## D-013 — No embeddings in Phase 3
+
+ベクトルDBやembedding列は追加しない。正規化タイトル、文字ngram、description、source excerpt、数値、肯定否定信号を交換可能なdetectorへ閉じ込める。将来のsemantic detectorへ置換可能にする。
+
+## D-014 — Candidate, not verdict
+
+複数PDF間の重複・矛盾はcandidate linkとして保存する。自動的に正しい項目を決めず、未確認項目を`needs_review`にする。ユーザー確認・編集済み項目はAI更新対象外にする。
