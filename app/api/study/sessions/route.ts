@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginRequest } from "@/lib/http/security";
+import { createClient } from "@/lib/supabase/server";
+import { SupabaseReviewRepository } from "@/lib/supabase/review-server";
+
+const requestSchema = z.object({
+  mode: z.enum(["today", "new", "review", "course", "minutes_5", "minutes_10"]),
+  courseId: z.uuid().nullable(),
+}).superRefine((value, context) => {
+  if (value.mode === "course" && !value.courseId) context.addIssue({ code: "custom", path: ["courseId"], message: "教材を選択してください" });
+});
+
+export async function GET() {
+  try {
+    const repository = await authenticatedRepository();
+    return NextResponse.json({ active: await repository.getActiveSession() });
+  } catch (error: unknown) {
+    return errorResponse(error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: "不正な送信元です" }, { status: 403 });
+  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "学習セッションの条件が不正です" }, { status: 400 });
+  try {
+    const repository = await authenticatedRepository();
+    const plannedMinutes = parsed.data.mode === "minutes_5" ? 5 : parsed.data.mode === "minutes_10" ? 10 : 30;
+    return NextResponse.json(await repository.createSession({ ...parsed.data, plannedMinutes }));
+  } catch (error: unknown) {
+    return errorResponse(error);
+  }
+}
+
+async function authenticatedRepository(): Promise<SupabaseReviewRepository> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) throw new AuthenticationError("ログインが必要です");
+  return new SupabaseReviewRepository(supabase);
+}
+
+function errorResponse(error: unknown) {
+  if (error instanceof AuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
+  console.error("Study session route failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  return NextResponse.json({ error: error instanceof Error ? error.message : "学習セッションの処理に失敗しました" }, { status: 500 });
+}
+
+class AuthenticationError extends Error {}

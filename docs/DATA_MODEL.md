@@ -7,6 +7,7 @@ auth.users 1─1 profiles
 auth.users 1─N courses 1─N documents 1─N document_chunks
                   └─N knowledge_items ─N learning_objects
 auth.users 1─N review_states / review_logs / study_sessions
+study_sessions 1─N study_session_items ─1 learning_objects
 documents 1─N processing_jobs
 processing_jobs 1─N knowledge_extraction_batches 1─N knowledge_items
 knowledge_items N─N duplicate/contradiction candidates
@@ -27,8 +28,9 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - hierarchyは`chapter | heading | theme | concept`、`parent_id`、`hierarchy_path`で保持する。parentは同一courseに制約する。
 - 重複・矛盾は`knowledge_item_candidate_links`へ候補として保存し、どちらを正しいとするか自動決定しない。
 - document削除はKnowledge Item、Learning Object、chunk、jobへcascadeする。Storageは先に削除する。
-- `review_states`は`(user_id, learning_object_id)`で一意。FSRSが必要とするstate、difficulty、stability、retrievability、due、last review、scheduled/elapsed days、reps、lapsesを欠損させない。
-- review logは監査可能な追記型。修正判定は別列に保存し、過去値を書き換えない。
+- `review_states`は`(user_id, learning_object_id)`で一意。FSRSが必要とするstate、difficulty、stability、retrievability、due、last review、scheduled/elapsed days、learning steps、reps、lapsesとlibrary versionを欠損させない。
+- review logは監査可能な追記型。自動判定、ユーザー修正、前後state、前後due、session、idempotency keyを別列に保存し、過去値を書き換えない。
+- `study_session_items`はsession内の順序と完了logを保持し、同じLearning Objectを同一sessionへ重複登録しない。state/log/session/itemの書込みは所有権を検証するRPC transactionに限定する。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。

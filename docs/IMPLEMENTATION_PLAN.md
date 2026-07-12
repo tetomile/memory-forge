@@ -30,9 +30,15 @@ UI/auth/env/migration/RLS/storage/test/build。実装済み。実Supabase integr
 5. embeddingなしの正規化・文字ngram・根拠類似と数値／極性信号で重複・矛盾候補を作成。
 6. 一覧、章・テーマfilter、PDF名・ページ・抜粋、確認・非公開・論理削除、進捗をUI/APIへ接続。
 
-## Phase 4–7 (next: Phase 4)
+## Phase 4 — grounded Learning Objects
 
-- Phase 4: Atomic Q&A/Cloze、provider、品質検証、編集/削除/再生成、userEdited保護。
-- Phase 5: answer、判定修正、FSRS、review logs/states、今日の復習。
+実装済み。Atomic Q&A/Cloze、交換可能provider、品質検証、編集履歴、承認・非公開・削除、再生成候補、userEdited保護を実装した。
+
+## Phase 5 — FSRS review
+
+実装済み。`ts-fsrs` adapter、回答判定と修正、review logs/states、transactional/idempotent RPC、学習session、今日・新規・復習・教材・5/10分mode、中断再開、結果、dashboard due/7日forecast、Unit/Integration/Migration security testを実装した。実Supabaseでの2ユーザーRLS実測のみ環境設定後に実施する。
+
+## Phase 6–7 (next: Phase 6)
+
 - Phase 6: 時間、正答、初回、Again、章別、7日forecast。
 - Phase 7: RLS integration、unit/integration/E2E、mobile/accessibility、failure recovery、production runbook。

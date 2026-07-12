@@ -46,3 +46,21 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] fake ProviderとインメモリRepositoryで失敗batchだけのretryをintegration testする。
 - [ ] 実OpenAI APIで生成品質・refusal・rate limitを検証する（API key未提供）。
 - [ ] 実Supabase projectで2ユーザーのKnowledge Item RLS integration testを行う（資格情報未提供）。
+
+## Phase 4 — grounded Learning Objects
+
+- [x] 根拠付きAtomic Q&A/Clozeを交換可能Providerから構造化生成する。
+- [x] Zod、実PDF provenance、品質規則で検証し、低品質候補を`needs_review`にする。
+- [x] 一覧、編集履歴、承認、非公開、論理削除、再生成候補を接続する。
+- [x] ユーザー編集・確認済みLearning ObjectをAI再処理で上書きしない。
+
+## Phase 5 — FSRS review
+
+- [x] `ts-fsrs`のAgain/Hard/Good/Easyと完全なCard stateを永続化する。
+- [x] 自動回答判定とユーザー修正をratingから分離し、追記型review logへ保存する。
+- [x] review state/log、study session/item、集計を冪等な1 RPC transactionで更新する。
+- [x] 今日、新規、復習、教材別、5分、10分のqueueと中断・再開・結果をUI/APIへ接続する。
+- [x] dashboardに今日のdue、期限超過、推定時間、7日forecastを実データで表示する。
+- [x] Unit Test、インメモリIntegration Test、Migration/RLS security testが成功する。
+- [x] `typecheck`, `lint`, `test`, `build`がNode 24.14.0ですべて成功する。
+- [ ] 実Supabase projectで2ユーザーのreview RLS/RPC integration testを行う（資格情報未提供）。

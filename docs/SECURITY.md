@@ -39,6 +39,19 @@
 - 実Supabaseの異なる2ユーザーでKnowledge Item、batch、candidate linkへのcross-tenant操作拒否を確認する。
 - 実OpenAI APIでrate limit、timeout、refusal、データ保持設定を運用環境ごとに確認する。
 
+## Controls implemented in Phase 4–5
+
+- Learning Objectの生成出力をZodと実PDF provenanceで検証し、ユーザー編集済み内容を再生成で上書きしない。
+- review対象をRLSで所有する`approved` Learning Objectだけに限定する。
+- review state、追記型review log、study sessionの直接書込みpolicyを削除し、固定`search_path`のauthenticated RPCへ限定する。
+- review RPCは`auth.uid()`、session/item/object所有権、active状態を検証し、state/log/session/itemを同一transactionで更新する。
+- idempotency keyをユーザー単位で一意にし、再送でFSRS stateやsession集計を二重更新しない。
+- `SUPABASE_SERVICE_ROLE_KEY`を使用せず、サーバーAPIもユーザーJWTとRLSを認可境界にする。
+
+## Remaining Phase 5 security validation
+
+- 実Supabaseの異なる2ユーザーでreview state/log/session/itemとRPCへのcross-tenant操作拒否を確認する。
+
 ## Threats
 
 主な脅威はIDOR、公開bucket、service key漏洩、悪意あるPDF、prompt injection、署名URL漏洩、AIによる根拠なし生成、ユーザー編集の上書き、機密ログである。RLSを最終認可境界とし、UIの非表示だけに依存しない。
