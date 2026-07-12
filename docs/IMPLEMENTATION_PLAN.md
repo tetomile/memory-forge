@@ -38,7 +38,41 @@ UI/auth/env/migration/RLS/storage/test/build。実装済み。実Supabase integr
 
 実装済み。`ts-fsrs` adapter、回答判定と修正、review logs/states、transactional/idempotent RPC、学習session、今日・新規・復習・教材・5/10分mode、中断再開、結果、dashboard due/7日forecast、Unit/Integration/Migration security testを実装した。実Supabaseでの2ユーザーRLS実測のみ環境設定後に実施する。
 
-## Phase 6–7 (next: Phase 6)
+## Historical Phase 6–7 outline
+
+Deprecated: [ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)により置き換えられました。
 
 - Phase 6: 時間、正答、初回、Again、章別、7日forecast。
 - Phase 7: RLS integration、unit/integration/E2E、mobile/accessibility、failure recovery、production runbook。
+
+## Phase 5 Completion — Memory loop reliability
+
+ローカル実装・品質ゲートは完了済み（`c78f237`、typecheck/lint/test/build、84 tests）。残るexit gateは、fresh Supabase migration、実環境のcross-tenant RLS/RPC test、代表PDF 3件のupload → approve → study → schedule手動確認である。Phase 6のschema変更はこの確認を代替しない。
+
+## Phase 6 P0 — Trust and daily action closed-beta core
+
+今後の正は[ROADMAP_V2.md](ROADMAP_V2.md)と[PHASE6_SPEC.md](PHASE6_SPEC.md)。実装順はP6-00 Phase 5品質確認、P6-01 course study profile、P6-02 grounding quality v1、P6-03 quality feedback、P6-04 daily learning prescription、P6-05 actionable dashboard、P6-06 privacy-safe product events、P6-07 minimal onboarding/sample courseとする。現時点でPhase 6機能は未実装。
+
+## Phase 6 P1 — Medical generation quality
+
+medical knowledge taxonomy、question-type router、cause/effect、compare/contrast、prompt/model version、owner-created contentによるblinded evaluation set、"Why now?"表示を扱う。P0のactivation・trustを先に検証する。
+
+## Phase 6 P2 — Planning and quality refinement
+
+sequence recall、missed-day plan rebalancing、batch approval UX、feedbackによるgrounding calibration、admin-only quality dashboard、medical preset refinementを扱う。
+
+## Phase 7 — Medical depth and measurable learning
+
+医学試験profile、case/differential/next-test/initial-management/contraindication/numeric-thresholdのquestion type、human-reviewed benchmark、chapter coverage、confidence calibrationを扱う。外部の医学助言やpublic medical deck marketplaceは対象外とする。
+
+## Phase 8 — Closed beta to reliable product
+
+PWA、可能な範囲のoffline review、mobile操作性、background status、strict opt-in reminder、accessibility、performance budget、observability、recovery、export/delete、copyright/PHI warnings、support workflowを扱う。
+
+## Phase 9 — Monetization and growth
+
+generation quota/cost control、pricing experiment、payment、usage/cost dashboard、招待・campus experiment、privacy-safe progress sharing、pricing interviewを扱う。収益化はretentionとunit economicsの確認後に開始する。
+
+## Phase 10 — Expansion
+
+医学でのrepeat usage、willingness to pay、repeatable acquisition channelをentry gateとして、薬学・看護、資格試験、大学科目、institutional pilotへprofile systemを通じて拡張する。

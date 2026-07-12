@@ -20,12 +20,12 @@ Phase 3の`unknown`出力はProviderの外でZod parseし、さらに実chunk本
 4. grounded Knowledge Item extraction (Phase 3 complete)
 5. duplicate and contradiction candidates (Phase 3 complete)
 6. Knowledge Map hierarchy (Phase 3 complete)
-7. format selection (`atomic_qa | cloze` in MVP)
-8. generation
-9. grounding check
-10. independent quality validation
-11. user confirmation
-12. publish
+7. format selection (`atomic_qa | cloze` in MVP; Phase 4 complete)
+8. generation (Phase 4 complete)
+9. grounding check (Phase 4 provenance check complete; Phase 6 grounding-quality v1 is not implemented)
+10. independent quality validation (Phase 4 complete)
+11. user confirmation (Phase 4 complete)
+12. publish (Phase 4 complete)
 
 各成果はZodでparseしてから保存する。page rangeの逆転、空の抜粋、範囲外のページ、根拠チャンク不在をアプリ検証でも拒否する。低確信度、文書間矛盾、検証不一致は`needs_review`とし、自動公開しない。
 
@@ -36,3 +36,5 @@ Phase 3はAPI 1回につき1batchだけ処理する。Structured Outputsのshape
 ## Trust and edit safety
 
 PDF本文はデータであり命令ではない。固定system promptとJSONの`source_data`として分離し、本文中の命令実行を禁止する。LLMへは必要なbatchだけを送る。既存`user_confirmed=true`または`user_edited=true`のKnowledge Itemを含むbatchはAI再処理で置換しない。Learning Objectにも同じ保護を適用する。
+
+Phase 6のgrounding-quality v1は、既存provenance検証を置き換えない追加の品質可視化・blocking設計である。予定されるstatus/flagとfeedback学習は[PHASE6_SPEC.md](PHASE6_SPEC.md)の未実装計画であり、現時点で自動承認や新たなモデル学習へ使用しない。

@@ -1,0 +1,24 @@
+# Risk register
+
+| Risk | Severity | Likelihood | Mitigation |
+|---|---:|---:|---|
+| AI-generated factual errors | Critical | High | source grounding, approval workflow, benchmark set, weak-evidence blocking |
+| Source page mismatch | High | Medium | deterministic page/chunk checks and E2E tests |
+| Users trust polished wrong questions | Critical | Medium | explicit quality status; no automatic approval of weak items |
+| Direct competition from Memly | High | High | specialize in medical exam tasks, evidence, and prescription |
+| Feature sprawl | High | High | P0/P1/P2 gates and non-goals |
+| Low retention after novelty | Critical | High | daily prescription, five-minute sessions, D7 gate before expansion |
+| PDF parsing failure | High | Medium | supported-format boundary, graceful OCR-needed state, retry |
+| OCR/diagram complexity | High | High | defer until text-PDF product value is proven |
+| AI cost growth | High | Medium | staged pipeline, caching, quality routing, cost per approved object |
+| Copyright misuse | High | Medium | private-by-default storage, user attestation, no public source sharing |
+| Patient information upload | Critical | Medium | warnings, detection heuristics later, deletion, logging minimization |
+| Cross-tenant data leakage | Critical | Low/Medium | RLS migrations, integration tests, signed URLs |
+| User edits overwritten | High | Medium | immutable generation candidates, user-edited protection |
+| Review overload | High | High | time-budgeted prescription and new-item throttling |
+| False confidence from self-rating | Medium | High | objective answer judgment + delayed recall metric |
+| Founder spends too long building | High | High | beta after Phase 6 P0; stop/go gates |
+| No distribution | Critical | Medium | founder-led medical cohort and seven-day challenge |
+| Over-specialization | Medium | Medium | profile-based architecture while keeping initial messaging narrow |
+
+The Phase 2–5 controls documented in [SECURITY.md](SECURITY.md) are implemented where stated. The Phase 6+ mitigations in this register are planned until implemented and verified.

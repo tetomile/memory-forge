@@ -55,3 +55,39 @@ document_chunksを最大約12,000文字へ分割し、HTTP request 1回につき
 ## D-014 — Candidate, not verdict
 
 複数PDF間の重複・矛盾はcandidate linkとして保存する。自動的に正しい項目を決めず、未確認項目を`needs_review`にする。ユーザー確認・編集済み項目はAI更新対象外にする。
+
+## D-015 — Japanese medical students are the beachhead, not the data-model boundary
+
+最初のclosed betaは、PDF教材を日常的に使う日本の医学部3〜6年生、とくに2〜12週間以内に試験を控える20〜50人に絞る。医学向けの価値仮説を優先するが、course/profile設計を医学専用に固定しない。看護、薬学、資格試験への拡張余地を保つ。
+
+## D-016 — Trust and a daily action precede more question formats
+
+Phase 6 P0では、問題形式の拡張より根拠品質、ユーザーの品質フィードバック、現実的な今日の学習処方を先に検証する。根拠が弱い問題を見栄えよく大量生成しても、学習価値として扱わない。
+
+## D-017 — Compete on source-grounded retrieval, not general source chat
+
+NotebookLMのようなsource-grounded理解ツールは補完的なベンチマークとみなす。一般チャット、要約、音声機能を再現するのではなく、根拠付き想起課題と復習・学習処方で差別化する。
+
+## D-018 — Memly is the primary local comparison point
+
+日本語、PDF、AI問題生成、FSRSだけでは差別化にならない。初回利用時に、ページ単位の根拠、知識タイプに合う問い、試験日と利用可能時間を考慮した今日の処方のいずれかを明確に示す。
+
+## D-019 — The North Star is verified retained recall
+
+North Star MetricはWeekly Verified Retained Recalls（WVRR）とする。カード生成数や閲覧時間ではなく、根拠品質を満たす承認済み問題について、回答前の想起、一定時間を空けた正答、Good/Easy評価を組み合わせて定義する。詳細は[METRICS.md](METRICS.md)を正とする。
+
+## D-020 — No public marketplace before product-market evidence
+
+著作権付きPDF、個人情報、品質責任、運用負担のため、初期Phaseで公開deck、ランキング、マーケットプレイスを導入しない。private-by-defaultの個人教材ループを検証してから判断する。
+
+## D-021 — Exam constraints affect selection, not FSRS internals
+
+試験日、重要度、利用可能時間、弱点は、出題順と新規問題量にのみ使う。FSRSのstability/difficultyを隠れて補正しない。既存のD-006および[FSRS_SPEC.md](FSRS_SPEC.md)を継続する。
+
+## D-022 — Keep medical specialization profile-based
+
+医学のtaxonomy、試験種別、生成preferenceはcourse study profileとして設定可能にし、医学以外のdomainを排除するDB・API境界を作らない。
+
+## D-023 — Closed beta follows Phase 6 P0, not feature completeness
+
+Phase 6 P0のtrust、daily prescription、計測、onboardingのexit gateを満たした時点でclosed betaを開始する。高度な問題形式や収益化を待ってbetaを遅らせない。

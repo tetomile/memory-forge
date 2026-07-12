@@ -1,0 +1,183 @@
+# Phase 6 Specification
+
+## Goal
+
+Validate two hypotheses:
+
+1. Users trust and approve generated learning objects when evidence is transparent.
+2. Users return when the app gives a realistic daily prescription.
+
+## P0 tickets
+
+### P6-00 Complete Phase 5 quality gate
+
+**User story:** As a learner, I can study approved questions and trust that my next review is scheduled correctly.
+
+The local code gate is complete. Before any Phase 6 schema, apply the migration to a fresh Supabase instance, run live two-user RLS/RPC tests, add any missing E2E coverage, and manually verify representative upload → approve → study → review cycles.
+
+**Done when:** typecheck, lint, tests, build pass; all four FSRS ratings update due dates; fresh migration and cross-tenant tests pass.
+
+**Size:** M
+
+---
+
+### P6-01 Course study profile
+
+**User story:** As a medical student, I can tell the app what exam I am preparing for and how much time I have each day.
+
+Fields: `learning_mode`, `exam_type`, `learner_level`, `exam_date`, `daily_study_minutes`, `goal`, and `generation_preference`.
+
+Exam types: `cbt`, `japanese_national_exam`, `in_school_exam`, `usmle`, `general_medicine`, and `custom`.
+
+**DB:** add versioned profile fields or a `course_study_profiles` table.
+**API:** read/update profile with Zod validation.
+**UI:** three-step minimal onboarding; defer optional settings.
+**RLS:** owner only.
+**Tests:** validation, ownership, date boundaries.
+**Done when:** profile is used by daily prescription and onboarding completion is tracked.
+**Size:** M
+
+---
+
+### P6-02 Grounding-quality v1
+
+**User story:** As a learner, I can see whether a generated question is strongly supported by my PDF.
+
+Deterministic checks:
+
+- source document exists
+- source chunk exists and belongs to the document
+- page range is valid
+- source excerpt is non-empty
+- answer or accepted answer has lexical support in the evidence where applicable
+- page/chunk links are internally consistent
+- duplicate and answer-leak flags are absent
+- AI validation status is acceptable
+- user has approved the object
+
+Statuses: `grounded`, `weak_evidence`, `ambiguous_answer`, `page_mismatch`, `missing_source`, `duplicate_candidate`, `answer_leak`, and `needs_human_review`.
+
+Avoid a single opaque score in the first version. Store flags plus a derived status.
+
+**DB:** `grounding_status`, `grounding_flags`, `grounding_checked_at`, `grounding_version`.
+**UI:** simple badge and expandable evidence panel.
+**Tests:** each flag, source ownership, signed URL.
+**Done when:** users can open exact source context and weak items cannot be silently auto-approved.
+**Size:** M
+
+---
+
+### P6-03 Quality feedback
+
+**User story:** As a learner, I can quickly tell the app why a question is good or bad.
+
+Feedback types: `good_question`, `too_easy`, `too_hard`, `too_detailed`, `ambiguous`, `weak_evidence`, `wrong`, `duplicate`, `exam_important`, and `exam_unimportant`.
+
+**DB:** `learning_object_feedback`.
+**API:** create/update/delete own feedback.
+**UI:** one-tap feedback after answer and in review screen; comments optional.
+**RLS:** owner only; no other user's feedback visible.
+**Tests:** validation, duplicate feedback policy, cross-tenant isolation.
+**Done when:** feedback can be segmented by question type, prompt version, and course profile.
+**Size:** S
+
+---
+
+### P6-04 Daily Learning Prescription v1
+
+**User story:** As a busy learner, I know exactly what to study today and can finish within my available time.
+
+Inputs: due reviews, overdue duration, average response time, daily study minutes, exam date, learning-object importance, review lapses, unlearned approved items, and chapter coverage.
+
+Rules:
+
+1. Reserve time for due and overdue reviews first.
+2. Add new items only within remaining time.
+3. Prioritize essential/important items and weak areas.
+4. Keep FSRS state untouched; this service chooses queue order and new-item volume.
+5. If workload exceeds available time, show a realistic carryover plan.
+6. Explain selection reasons.
+
+Outputs: due count, overdue count, new count, estimated minutes, priority topics, reason codes, seven-day forecast, and plan status (`on_track`, `at_risk`, `overloaded`).
+
+**DB:** prescriptions can initially be computed and cached; persist snapshots if needed for analytics.
+**API:** get today's plan; start session from plan.
+**UI:** primary dashboard card.
+**Tests:** daily-minute cap, no-new-item overload, exam boundaries, timezone, deterministic ordering.
+**Done when:** a user can start a session from the prescription and complete it without exceeding the estimate by more than a defined tolerance in median beta usage.
+**Size:** L
+
+---
+
+### P6-05 Actionable dashboard
+
+**User story:** As a learner, I open the app and immediately know my next action.
+
+Top section: start today's plan, estimated minutes, due reviews, new items, overdue items, priority topic, and days to exam.
+
+Secondary: seven-day forecast, chapter coverage, needs-review item count, and recent outcomes.
+
+Every metric must link to an action. Avoid decorative analytics.
+
+**Done when:** no placeholder data; mobile-first; empty/loading/error states.
+**Size:** M
+
+---
+
+### P6-06 Product events and activation
+
+**User story:** As the product owner, I can tell whether users reach the first study value without storing private study content.
+
+Implement the events in [METRICS.md](METRICS.md).
+
+Constraints:
+
+- no raw PDF content
+- no raw answer text
+- no patient data
+- no API keys
+- deletion cascade or deletion workflow
+- owner-scoped access
+
+**DB:** `product_events` with restricted metadata schema.
+**Done when:** activation, TTFV, and D7 retention can be calculated from events.
+**Size:** M
+
+---
+
+### P6-07 Minimal beta onboarding and sample course
+
+**User story:** As a first-time user, I can experience the full value even if I do not have a PDF ready.
+
+Flow:
+
+1. Choose study goal/profile.
+2. Set exam date and daily minutes.
+3. Upload a PDF or select a legally safe, owner-created sample.
+4. See processing.
+5. Approve a small batch.
+6. Start a five-minute session.
+
+Do not require all settings up front.
+
+**Done when:** a fresh account can reach first recall with no documentation.
+**Size:** M
+
+## P1 tickets
+
+- Medical knowledge taxonomy
+- Question-type router
+- Cause/effect learning objects
+- Compare/contrast learning objects
+- Prompt/model version tracking
+- Blinded generation evaluation set
+- "Why now?" reason display refinement
+
+## P2 tickets
+
+- Sequence recall
+- Missed-day plan rebalancing
+- Batch approval UX
+- Grounding calibration using feedback
+- Admin-only quality dashboard
+- Medical preset refinements

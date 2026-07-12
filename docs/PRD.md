@@ -8,6 +8,8 @@ Memory Forgeは、PDF内の知識をその性質に合う想起課題へ再設�
 
 大量のPDF教材を扱う医学生、大学生、資格受験者、語学・法律・歴史・理系学習者、社会人を対象とする。データモデルは医学専用にせず、`general | medicine | language | law | history | science | custom` を持つ。
 
+Go-to-marketのbeachheadは、日本の医学部3〜6年生である。これは初期の検証対象を狭める意思決定であり、上記の対象domainやprofile-based architectureを医学専用に変更するものではない。詳細は[BEACHHEAD_MARKET.md](BEACHHEAD_MARKET.md)および[POSITIONING.md](POSITIONING.md)を参照する。
+
 ## Primary journey
 
 1. 登録またはログインする。
@@ -32,4 +34,4 @@ MVPにはSupabase Auth、複数PDF、埋め込みテキスト抽出、ページ�
 
 ## Current delivery
 
-Phase 0〜3を実装済み。private Storage、ページ単位抽出に加え、根拠照合済みKnowledge Item、章・テーマ階層、重複・矛盾候補、確認・非公開・削除、batch再試行まで接続した。Atomic Q&A/Cloze、FSRS復習、分析は未実装であり、MVP完成とは呼ばない。
+Phase 0〜5を実装済み。private Storage、ページ単位抽出、根拠照合済みKnowledge Item、Atomic Q&A/Cloze、編集保護、FSRS review state/log/session、今日の復習、基本dashboardまで接続した。実Supabaseでのcross-tenant RLS/RPC確認、advanced analytics、Phase 6のtrust・daily prescription機能は未実装であり、MVP完成とは呼ばない。

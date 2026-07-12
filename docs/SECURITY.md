@@ -52,6 +52,10 @@
 
 - 実Supabaseの異なる2ユーザーでreview state/log/session/itemとRPCへのcross-tenant操作拒否を確認する。
 
+## Phase 6 planning constraints
+
+Phase 6で予定するcourse profile、grounding status、quality feedback、prescription、product eventは未実装である。実装時は新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+
 ## Threats
 
 主な脅威はIDOR、公開bucket、service key漏洩、悪意あるPDF、prompt injection、署名URL漏洩、AIによる根拠なし生成、ユーザー編集の上書き、機密ログである。RLSを最終認可境界とし、UIの非表示だけに依存しない。

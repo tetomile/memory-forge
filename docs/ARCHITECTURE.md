@@ -39,3 +39,18 @@ The parser, repository, and object storage are interfaces. Integration tests use
 6. A separate detector records duplicate/contradiction candidates and marks unconfirmed items for review without selecting a winner.
 
 No embedding/vector store is introduced in Phase 3. Detection uses normalized text, character n-gram similarity, evidence similarity, numbers, and polarity signals behind an exchangeable detector interface.
+
+## Phase 4 Learning Object flow
+
+1. Approved Knowledge Itemを根拠document、page、excerpt、chunk IDとともに交換可能な`LearningContentProvider`へ渡す。
+2. Atomic Q&A/Cloze候補をZod、provenance、品質規則で検証し、generation item/checkpointとして保存する。
+3. ユーザー編集済みまたは確認済みLearning ObjectをAI再生成で上書きせず、再生成は別candidateとして保存する。
+4. Learning Objectとsource PDFのリンクは、認証済みRoute Handlerが短命signed URLを返す時だけ発行する。
+
+## Phase 5 study flow
+
+1. 認証済みユーザーがRLS下で自身の`approved` Learning Objectとreview stateだけを取得する。
+2. queue scorerはFSRS dueを選択の基礎とし、期限超過、重要度、lapse、回答時間、利用可能時間を順序と件数にのみ使う。
+3. 回答はサーバーで正規化・判定し、ユーザーがAgain/Hard/Good/Easyを選ぶ。判定はratingを強制しない。
+4. `record_study_review` RPCがreview state、append-only log、session item、session集計を1 transactionで更新し、idempotency keyの再送を安全に処理する。
+5. Dashboardとreview UIはRoute Handlerから実データを取得する。Phase 6のcourse profile、grounding quality、daily prescription、product eventsは将来の設計であり、現在のarchitectureには未導入である。

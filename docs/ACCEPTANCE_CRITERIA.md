@@ -64,3 +64,7 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] Unit Test、インメモリIntegration Test、Migration/RLS security testが成功する。
 - [x] `typecheck`, `lint`, `test`, `build`がNode 24.14.0ですべて成功する。
 - [ ] 実Supabase projectで2ユーザーのreview RLS/RPC integration testを行う（資格情報未提供）。
+
+## Phase 6 — planned, not implemented
+
+Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)を正とする。course study profile、grounding-quality v1、quality feedback、daily prescription、product events、beta onboardingはいずれも未実装であり、Phase 5の実Supabase migration/RLS検証を完了してから受入基準を追加する。
