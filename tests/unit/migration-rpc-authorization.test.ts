@@ -31,6 +31,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713110000_phase6_course_study_profiles.sql",
       "20260713120000_phase6_course_study_profile_grants.sql",
       "20260713150000_phase6_grounding_quality.sql",
+      "20260713160000_phase6_learning_object_feedback.sql",
     ]);
   });
 
@@ -121,5 +122,27 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("revoke insert, update on table public.learning_objects from anon, authenticated");
     expect(phase6).toContain("grant execute on function public.revalidate_learning_object_grounding(uuid) to authenticated");
     expect(phase6).toContain("and lo.grounding_status = 'grounded'");
+  });
+
+  it("keeps P6-03 feedback unique, owner-scoped, snapshot-derived, and protected by authenticated RPCs", () => {
+    const phase6 = migration("20260713160000_phase6_learning_object_feedback.sql");
+
+    expect(phase6).toContain("create table public.learning_object_feedback");
+    expect(phase6).toContain("unique (user_id, learning_object_id, feedback_type)");
+    expect(phase6).toContain("optional_comment text not null default '' check (char_length(optional_comment) <= 1000)");
+    expect(phase6).toContain("alter table public.learning_object_feedback enable row level security");
+    expect(phase6).toContain("create policy learning_object_feedback_select_own");
+    expect(phase6).toContain("create policy learning_object_feedback_insert_own");
+    expect(phase6).toContain("create policy learning_object_feedback_update_own");
+    expect(phase6).toContain("create policy learning_object_feedback_delete_own");
+    expect(phase6).toContain("revoke all on table public.learning_object_feedback from anon, authenticated");
+    expect(phase6).toContain("create or replace function public.toggle_learning_object_feedback");
+    expect(phase6).toContain("if v_user_id is null or not public.owns_learning_object(p_learning_object_id)");
+    expect(phase6).toContain("pg_advisory_xact_lock");
+    expect(phase6).toContain("select ki.course_id, lo.type, lo.status, lo.grounding_status, lo.user_edited, lo.generation_item_id");
+    expect(phase6).toContain("create or replace function public.update_learning_object_feedback_comment");
+    expect(phase6).toContain("create or replace function public.delete_learning_object_feedback");
+    expect(phase6).toContain("grant execute on function public.toggle_learning_object_feedback");
+    expect(phase6).not.toContain("grant execute on function public.toggle_learning_object_feedback(uuid, public.learning_object_feedback_type, text, public.learning_object_feedback_source_context, uuid, uuid) to anon");
   });
 });

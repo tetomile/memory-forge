@@ -65,7 +65,7 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] `typecheck`, `lint`, `test`, `build`がNode 24.14.0ですべて成功する。
 - [ ] 実Supabase projectで2ユーザーのreview RLS/RPC integration testを行う（資格情報未提供）。
 
-## Phase 6 — P6-00 / P6-01 complete
+## Phase 6 — P6-00 / P6-01 / P6-02 / P6-03 complete
 
 Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)を正とする。P6-00のlocal Supabase検証は[PHASE5_VERIFICATION.md](PHASE5_VERIFICATION.md)に記録済み。
 
@@ -89,4 +89,12 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] quality列の直接更新を拒否し、所有者検証済みRPCだけが結果を書き込む。local Supabaseでcross-user RLS/RPC/Storage signed URL拒否を実測する。
 - [x] Fresh Migration、Unit Test、Integration Test、local cross-user verification scriptを追加する。
 
-P6-03以降のquality feedback、daily prescription、product events、beta onboardingは未実装である。
+### P6-03 — Learning Object Quality Feedback
+
+- [x] 10 feedback type、5 source context、任意コメント、同一user/object/typeの一意制約とtoggle解除を実装する。
+- [x] owner-only RLSと、`auth.uid()`・Learning Object/session/review-log所有権を確認するmutation RPCを実装する。browserは分析snapshotを直接書き込めない。
+- [x] 問題詳細、確認一覧、回答表示後で、FSRS ratingと分離した展開式・1タップ品質フィードバック、送信済み表示、コメント、解除、再試行を提供する。
+- [x] Grounding関連feedbackを相関分析できるようにしつつ、reportだけではgrounding status、AI本文、ユーザー編集、学習キューを自動変更しない。
+- [x] Unit Test、Integration Test、Migration test、fresh local Supabase reset、実2-user cross-tenant RLS/RPC検証を追加する。
+
+P6-04以降のdaily prescription、actionable dashboard、product events、beta onboardingは未実装である。

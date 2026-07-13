@@ -100,8 +100,19 @@ Feedback types: `good_question`, `too_easy`, `too_hard`, `too_detailed`, `ambigu
 **UI:** one-tap feedback after answer and in review screen; comments optional.
 **RLS:** owner only; no other user's feedback visible.
 **Tests:** validation, duplicate feedback policy, cross-tenant isolation.
-**Done when:** feedback can be segmented by question type, prompt version, and course profile.
+**Done when:** feedback can be segmented by question type and course profile. Provider/model/prompt-version tracking is a P6-P1 prerequisite; P6-03 preserves the current `generation_item_id` reference rather than inventing a version value.
 **Size:** S
+
+#### Implementation record — 2026-07-13
+
+- `learning_object_feedback`を追加し、10種類のfeedback type、5種類のsource context、任意コメント、session/review-log参照を保存する。同一`user_id`・Learning Object・typeは一意で、同じtypeの再タップはtoggle解除とする。異なるtypeは併存できる。
+- PDF本文、source excerpt全文、prompt、answer、学習者回答は複製しない。代わりにcourse ID、Learning Object type/status、grounding status、`user_edited`、`generation_item_id`、存在する場合のcourse profile versionをスナップショットし、安全な集計に使う。
+- browserへの直接mutation権限を付与せず、caller-scoped user JWTから呼ぶ`SECURITY DEFINER` RPCが`auth.uid()`、Learning Object所有権、任意session/review-logの所有権を確認してmetadataをサーバー側で導出する。selectはowner-only RLSである。
+- 問題詳細、問題確認一覧、学習セッションの回答表示後に、FSRSのAgain/Hard/Good/Easyとは明確に分離した展開式・1タップのフィードバックUIを追加した。任意コメントの更新、解除、失敗時の再試行を提供する。
+- `weak_evidence`、`wrong`、`ambiguous`、`duplicate`はgroundingとの相関分析対象だが、報告だけでgrounding status、問題本文、ユーザー編集、学習キューを自動変更しない。自動修正・自動プロンプト変更・単一報告による自動非表示は実装しない。
+- Unit/Integration/Migration testとfresh local Supabase reset、2-user RLS/RPC実測を追加した。再現は`npx supabase db reset --local`後に`npm run verify:p6-03:local`を実行する。ローカル認証情報やtest passwordは保存・出力しない。
+
+**P6-03 status: implemented.** P6-04 daily learning prescription以降は未実装であり、Phase 6 P0全体の完了を意味しない。
 
 ---
 

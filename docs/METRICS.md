@@ -51,6 +51,25 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 | First-pass usable rate | approved without editing / reviewed objects |
 | Source-open rate | source context opens / studied objects |
 
+### P6-03 quality feedback measures
+
+`learning_object_feedback`はP6-03で実装済みの品質シグナルであり、Product Event tableではない。次の分子はfeedback record数、率の分母は対象期間のreviewed/studied/generated/approved Learning Object数を用途に応じて明示する。raw PDF、抜粋全文、回答全文は不要である。
+
+| Metric | Formula / grouping |
+|---|---|
+| Quality feedback submitted | feedback rows created（P6-06では`quality_feedback_submitted` eventへ接続予定） |
+| Wrong-question report rate | `wrong` feedback / studied or reviewed objects |
+| Weak-evidence report rate | `weak_evidence` feedback / studied or reviewed objects |
+| Duplicate report rate | `duplicate` feedback / generated or reviewed objects |
+| Good-question rate | `good_question` feedback / studied or reviewed objects |
+| Feedback submission rate | objects with at least one feedback / eligible object impressions or reviews |
+| Type/context comparison | `learning_object_type`, `source_context`, `feedback_type`でgrouping |
+| Grounding correlation | `grounding_status`とgrounding関連type（weak/wrong/ambiguous/duplicate）でgrouping |
+| Approval/edit comparison | snapshot `learning_object_status`、`user_edited`、`source_context`で前後を分けて比較 |
+| Profile/generation comparison | `course_id`、存在する`course_study_profile_version`、`generation_item_id`をjoin/referenceとして使用 |
+
+現在はprovider/model/prompt versionの正規fieldがないため推測値を保存しない。P6-P1のversion tracking後に、その正規ID/versionを追加して過去の`generation_item_id`と結合する。P6-03 feedbackは自動prompt変更・自動修正・自動隔離のトリガーではない。
+
 ## Learning metrics
 
 | Metric | Formula |

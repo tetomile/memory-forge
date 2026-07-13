@@ -53,4 +53,6 @@ No embedding/vector store is introduced in Phase 3. Detection uses normalized te
 2. queue scorerはFSRS dueを選択の基礎とし、期限超過、重要度、lapse、回答時間、利用可能時間を順序と件数にのみ使う。
 3. 回答はサーバーで正規化・判定し、ユーザーがAgain/Hard/Good/Easyを選ぶ。判定はratingを強制しない。
 4. `record_study_review` RPCがreview state、append-only log、session item、session集計を1 transactionで更新し、idempotency keyの再送を安全に処理する。
-5. Dashboardとreview UIはRoute Handlerから実データを取得する。Phase 6のcourse profile、grounding quality、daily prescription、product eventsは将来の設計であり、現在のarchitectureには未導入である。
+5. Dashboardとreview UIはRoute Handlerから実データを取得する。P6-01のcourse profileとP6-02のgrounding qualityは導入済みであり、通常キューは`approved && grounded`のみを対象にする。
+6. P6-03のquality feedbackは問題詳細、確認一覧、回答表示後からcaller-scoped APIへ送る。mutation RPCが所有権を確認し、Learning Object由来の分析metadataだけを保存する。feedbackはGrounding、FSRS、AI本文を自動変更しない。
+7. daily prescription、actionable dashboard、privacy-safe product eventsはP6-04〜06の後続設計であり、未導入である。

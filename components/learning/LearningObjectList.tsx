@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { SetupNotice } from "@/components/ui/SetupNotice";
+import { LearningObjectFeedback } from "@/components/learning/LearningObjectFeedback";
 import {
   learningObjectStatusSchema,
   learningObjectTypeSchema,
@@ -305,6 +306,9 @@ export function LearningObjectList() {
                       <p className="mt-3 text-sm leading-6">{object.explanation}</p>
                       <blockquote className="mt-3 border-l-2 border-[var(--accent)] pl-3 text-xs leading-6 text-[var(--muted)]">{object.source_excerpt}</blockquote>
                     </details>
+                    <div className="mt-3">
+                      <LearningObjectFeedback compact objectId={object.id} sourceContext="question_list" />
+                    </div>
                   </div>
                   <div className="flex shrink-0 flex-col gap-2">
                     <Link className="button-secondary min-h-9 px-3 py-1 text-xs" href={`/questions/${object.id}`}>詳細・編集</Link>

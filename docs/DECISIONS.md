@@ -95,3 +95,9 @@ Phase 6 P0のtrust、daily prescription、計測、onboardingのexit gateを満�
 ## D-024 — Grounding is deterministic and blocks by default
 
 Grounding Quality v1はAI confidenceや意味類似だけで安全と判断しない。PDF/document/chunk/page/excerptと正規化済み文字列の決定論的規則を保存し、複数のquality flagから優先代表statusを導出する。`approved && grounded`だけを標準学習へ入れ、`weak_evidence`もP6-03のfeedback calibrationが得られるまでは安全側で除外する。品質結果は所有者検証済みRPCだけが変更でき、編集後は必ず再検証する。
+
+## D-025 — Quality feedback is an owner-scoped signal, not an automatic verdict
+
+P6-03では同一ユーザー・同一Learning Object・同一feedback typeを一意にし、再タップはtoggle解除とする。異なるtypeは同時に保持でき、任意コメントは更新可能にする。feedback metadataは所有者検証済みRPCがLearning Objectから導出し、PDF本文、根拠抜粋、問題/回答、学習者回答を複製しない。
+
+`wrong`、`weak_evidence`、`ambiguous`、`duplicate`はGrounding Qualityとの相関分析に利用できるが、1件の報告でgrounding status、問題本文、ユーザー編集、FSRS、学習キューを自動変更しない。private教材では将来、本人に次回学習から除外する確認付きoptionを提示できる。共有教材を導入する場合は複数報告と管理者確認を必須にし、wrong/source mismatchは再検証を促す候補とする。自動隔離thresholdはβデータ取得後まで決めない。P6-06 Product Eventと統合するまで、feedback table自体を大規模event基盤へ置き換えない。

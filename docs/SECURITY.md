@@ -67,9 +67,16 @@
 - private `source-pdfs`のsigned URLはLearning ObjectをRLSで取得した後にcaller-scoped clientで5分だけ発行する。サービスロールは使わず、他ユーザーのobject ID/pathではLearning Object読取またはStorage policyのどちらかで拒否される。
 - fresh local Supabaseで、所有者のrevalidation/signed URL/session作成と、他ユーザーの読取・revalidation RPC・signed URL拒否、direct grounding write拒否を実測した。検証scriptはローカルのanon keyをメモリ内で読むだけで、保存・出力しない。
 
+## Controls implemented in Phase 6 P6-03
+
+- `learning_object_feedback`はowner-only select/insert/update/delete RLS policyを持つ。table privilegeは`authenticated`のselectだけに限定し、browserがuser ID、course、grounding、profileなどの分析metadataを直接偽装してinsert/updateすることを防ぐ。
+- toggle、comment update、deleteは`SECURITY DEFINER` RPCのみが実行する。すべて最初に`auth.uid()`を確認し、Learning Object、feedback、任意study session/review logが同一ユーザー・同一objectに属することを確認する。RPCはanon/publicからrevokeし、authenticatedだけへexecuteを付与する。
+- local Supabaseの実ユーザー2名で、ownerのcreate/read/update/delete、同type toggle、複数type、他ユーザーのselect/create/update/delete拒否、他人のLearning ObjectへのRPC、user ID偽装のdirect insert拒否を実測した。テスト用パスワード・keyはログやGitへ保存しない。
+- feedbackは品質シグナルであり、grounding status、AI生成本文、ユーザー編集、FSRS stateを変更する権限を持たない。PDF本文、根拠抜粋全文、回答全文をfeedback/analyticsへ複製しない。
+
 ## Phase 6 planning constraints
 
-P6-01のcourse profileとP6-02のgrounding qualityは実装済みである。P6-04でprofile値をdaily prescriptionへ実消費する統合確認を行うまでは、profileは日次キューを変更しない。quality feedback、prescription、product eventは未実装。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedbackは実装済みである。P6-04でprofile値をdaily prescriptionへ実消費する統合確認を行うまでは、profileは日次キューを変更しない。daily prescriptionとproduct eventは未実装。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
 
 ## Threats
 

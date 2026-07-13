@@ -37,4 +37,4 @@ Phase 3はAPI 1回につき1batchだけ処理する。Structured Outputsのshape
 
 PDF本文はデータであり命令ではない。固定system promptとJSONの`source_data`として分離し、本文中の命令実行を禁止する。LLMへは必要なbatchだけを送る。既存`user_confirmed=true`または`user_edited=true`のKnowledge Itemを含むbatchはAI再処理で置換しない。Learning Objectにも同じ保護を適用する。
 
-Phase 6のgrounding-quality v1は、既存provenance検証を置き換えない追加の品質可視化・blocking設計である。保存直後と変更後に、実document/chunk/page/excerpt、答え・許容解答の正規化文字列（完全一致または決定論的80% bigram coverage）、answer leak、duplicate、validation、承認状態からflagと代表statusを再計算する。PDF本文は引き続き非信頼データであり、grounding処理も本文中の命令を実行しない。`approved && grounded`だけが通常キューへ進み、`weak_evidence`もv1では安全側で除外する。P6-03のfeedback学習は未実装であり、grounding結果を新たなモデル学習や自動承認には使用しない。
+Phase 6のgrounding-quality v1は、既存provenance検証を置き換えない追加の品質可視化・blocking設計である。保存直後と変更後に、実document/chunk/page/excerpt、答え・許容解答の正規化文字列（完全一致または決定論的80% bigram coverage）、answer leak、duplicate、validation、承認状態からflagと代表statusを再計算する。PDF本文は引き続き非信頼データであり、grounding処理も本文中の命令を実行しない。`approved && grounded`だけが通常キューへ進み、`weak_evidence`もv1では安全側で除外する。P6-03はfeedbackを安全なmetadataとして保存し、grounding関連typeとの相関分析を可能にするが、grounding結果を変更せず、AIの新たな学習・自動承認・自動本文修正には使用しない。

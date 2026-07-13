@@ -34,6 +34,9 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - `study_session_items`はsession内の順序と完了logを保持し、同じLearning Objectを同一sessionへ重複登録しない。state/log/session/itemの書込みは所有権を検証するRPC transactionに限定する。
 - `course_study_profiles`はcourseごとに一意で、course ownerと同じ`user_id`、更新ごとの`profile_version`、onboarding completionを持つ。profileの試験日・利用可能時間・試験contextはP6-04のplanning inputであり、FSRS stateを変更しない。
 - `learning_objects`のGrounding Quality v1は`grounding_status`、許可された`grounding_flags`配列、最終確認時刻、単調増加`grounding_version`を持つ。元PDF・chunk・ページ・抜粋・回答/許容解答の決定論的検証の結果であり、クライアント入力で直接更新できない。通常キューは`approved && grounded`だけを読む。
+- `learning_object_feedback`は`(user_id, learning_object_id, feedback_type)`で一意とする。typeは肯定、難易度・粒度、品質問題の10種類、source contextは5種類である。任意コメントは1000文字以下で、PDF本文、根拠抜粋、問題・答え、学習者回答を複製しない。
+- feedbackはcourse ID、Learning Object type/status、grounding status、`user_edited`、`generation_item_id`、存在するcourse profile versionだけを安全なスナップショットとして保持する。prompt/provider/modelの正規version列はまだ存在しないため、P6-P1のversion trackingより前に推測値を保存しない。
+- `study_session_id`と`review_log_id`は任意参照であり、付与する場合は同じuserかつ同じLearning Objectを所有するrecordだけを受け入れる。Learning Object削除時はfeedbackもcascadeし、session/log削除時は参照をnullにする。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。

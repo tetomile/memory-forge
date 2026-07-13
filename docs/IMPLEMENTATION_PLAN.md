@@ -84,6 +84,20 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 - 一覧・詳細・回答後で根拠PDF/ページ/抜粋、自然な日本語の品質状態・flag・最終検証日時、有限期限のsigned URLを表示し、詳細画面に再検証を追加した。
 - Unit/Integration/Migration testと、fresh local Supabase上の2ユーザーRLS/RPC/Storage signed URL/grounded-only session実測を追加した。`npm run verify:p6-02:local`はkeyを保存せずにこの実測を再現する。
 
+### P6-03 — Learning Object Quality Feedback（実装完了）
+
+**Goal:** 学習者が問題詳細、確認・承認一覧、回答表示後から、FSRS ratingとは別に問題品質を1〜2タップで知らせられるようにする。
+
+**2026-07-13で完了したチケット内作業:**
+
+- 新Migrationで`learning_object_feedback`、10 feedback type、5 source context、任意コメント、session/log参照、分析用の最小snapshot、同一user/object/typeの一意制約、index、cascade/set-nullを追加した。PDF本文、根拠抜粋、問題/回答、学習者回答は保存しない。
+- 同typeの再タップはatomic toggle解除とし、異なるtypeは併存する。コメントは別RPCで更新でき、delete API/RPCも提供する。方針はD-025に記録した。
+- caller-scoped API、Zod、owner-only RLS、authenticated限定のsecurity-definer mutation RPCを接続した。RPCは`auth.uid()`、Learning Object、任意session/review-logの所有権を確認し、browser supplied metadataを採用しない。
+- 一覧・詳細・回答表示後へ展開式UIを追加し、肯定/難易度/問題報告を分離した。送信済み表示、コメント、解除、失敗時の再試行を備え、Again/Hard/Good/Easyとは別目的であることを明示した。
+- Unit/Integration/Migration test、fresh local reset、2ユーザーのcreate/read/update/delete/cross-user/forgery実測を追加した。`npm run verify:p6-03:local`で再現できる。feedbackはGroundingを自動変更せず、AIやuser contentを自動修正しない。
+
+**後続事項:** P6-P1のprompt/provider/model version tracking後に正規versionとのsegmentを追加する。P6-04 daily prescription、P6-05 dashboard、P6-06 privacy-safe Product Eventは未実装である。
+
 ## Phase 6 P1 — Medical generation quality
 
 medical knowledge taxonomy、question-type router、cause/effect、compare/contrast、prompt/model version、owner-created contentによるblinded evaluation set、"Why now?"表示を扱う。P0のactivation・trustを先に検証する。

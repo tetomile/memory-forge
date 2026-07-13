@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { SetupNotice } from "@/components/ui/SetupNotice";
+import { LearningObjectFeedback } from "@/components/learning/LearningObjectFeedback";
 import {
   learningObjectStatusSchema,
   learningObjectTypeSchema,
@@ -229,6 +230,8 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
           </div>
         </div>
       </section>
+
+      <LearningObjectFeedback objectId={detail.id} sourceContext="question_detail" />
 
       <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-3">
