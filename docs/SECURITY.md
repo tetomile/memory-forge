@@ -60,9 +60,16 @@
 - Zodは試験種別、習熟度、生成preference、5〜720分、目標長、ユーザーtimezoneでの過去試験日を拒否する。goalやPDF本文をログへ出さない。
 - fresh local Supabaseで2ユーザーを作り、双方向のcross-user select/update/deleteとowner偽装insertが拒否されることを実測した。
 
+## Controls implemented in Phase 6 P6-02
+
+- Grounding品質はLearning Object所有権を継承するRLSの下で読む。品質列は`authenticated`にcolumn-level insert/updateを付与せず、`auth.uid()`と`owns_learning_object()`を最初に検証する`SECURITY DEFINER` RPCだけが更新する。
+- コンテンツ・根拠・status・validation・userEditedの変更はDB triggerで既存のgrounding結果を失効させる。クライアントが`grounded`を直接指定して学習キューを通過することはできない。
+- private `source-pdfs`のsigned URLはLearning ObjectをRLSで取得した後にcaller-scoped clientで5分だけ発行する。サービスロールは使わず、他ユーザーのobject ID/pathではLearning Object読取またはStorage policyのどちらかで拒否される。
+- fresh local Supabaseで、所有者のrevalidation/signed URL/session作成と、他ユーザーの読取・revalidation RPC・signed URL拒否、direct grounding write拒否を実測した。検証scriptはローカルのanon keyをメモリ内で読むだけで、保存・出力しない。
+
 ## Phase 6 planning constraints
 
-P6-01のcourse profileは実装済みである。P6-04でprofile値をdaily prescriptionへ実消費する統合確認を行うまでは、profileは日次キューを変更しない。grounding status、quality feedback、prescription、product eventは未実装。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+P6-01のcourse profileとP6-02のgrounding qualityは実装済みである。P6-04でprofile値をdaily prescriptionへ実消費する統合確認を行うまでは、profileは日次キューを変更しない。quality feedback、prescription、product eventは未実装。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
 
 ## Threats
 

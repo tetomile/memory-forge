@@ -331,6 +331,8 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
         rationale: link.rationale,
       })), { onConflict: "object_a_id,object_b_id" });
     if (error) throw new Error(`問題の重複候補を保存できませんでした: ${error.message}`);
+    await Promise.all([...new Set(links.flatMap((link) => [link.objectAId, link.objectBId]))]
+      .map((objectId) => this.revalidateGrounding(objectId)));
   }
 
   async markNeedsReview(objectIds: readonly string[]): Promise<void> {
@@ -362,7 +364,7 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
 
   private async insertObjects(objects: readonly PersistableLearningObject[]): Promise<void> {
     if (objects.length === 0) return;
-    const { error } = await this.supabase.from("learning_objects").insert(objects.map((object) => ({
+    const { data, error } = await this.supabase.from("learning_objects").insert(objects.map((object) => ({
       id: object.id,
       knowledge_item_id: object.knowledgeItemId,
       generation_item_id: object.generationItemId,
@@ -393,8 +395,20 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
       regeneration_scope: object.regenerationScope,
       is_regeneration_candidate: object.isRegenerationCandidate,
       generated_at: object.generatedAt,
-    })));
+    }))).select("id");
     if (error) throw new Error(`Learning Objectを保存できませんでした: ${error.message}`);
+    const inserted = z.array(z.object({ id: z.uuid() })).safeParse(data as unknown);
+    if (!inserted.success || inserted.data.length !== objects.length) {
+      throw new Error("保存したLearning Objectの形式が不正です");
+    }
+    await Promise.all(inserted.data.map((object) => this.revalidateGrounding(object.id)));
+  }
+
+  private async revalidateGrounding(objectId: string): Promise<void> {
+    const { error } = await this.supabase.rpc("revalidate_learning_object_grounding", {
+      p_learning_object_id: objectId,
+    });
+    if (error) throw new Error(`問題の根拠を再検証できませんでした: ${error.message}`);
   }
 }
 

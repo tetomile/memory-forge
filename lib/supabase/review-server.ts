@@ -14,6 +14,7 @@ import type {
   StudySessionStatus,
 } from "@/features/review/types";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
+import { groundingQualityFlagSchema, groundingStatusSchema } from "@/features/grounding/quality";
 
 const objectRowSchema = z.object({
   id: z.uuid(),
@@ -31,6 +32,9 @@ const objectRowSchema = z.object({
   source_page_end: z.number().int().positive(),
   source_excerpt: z.string(),
   status: z.literal("approved"),
+  grounding_status: groundingStatusSchema.extract(["grounded"]),
+  grounding_flags: z.array(groundingQualityFlagSchema),
+  grounding_checked_at: z.string().nullable(),
 });
 
 const knowledgeRowSchema = z.object({ id: z.uuid(), course_id: z.uuid() });
@@ -256,8 +260,9 @@ export class SupabaseReviewRepository {
   private async loadOwnedApprovedObjects(): Promise<ApprovedLearningObject[]> {
     const { data, error } = await this.supabase
       .from("learning_objects")
-      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status")
-      .eq("status", "approved");
+      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
+      .eq("status", "approved")
+      .eq("grounding_status", "grounded");
     if (error) throw new Error(`承認済み問題を取得できませんでした: ${error.message}`);
     const rows = z.array(objectRowSchema).safeParse(data as unknown);
     if (!rows.success) throw new Error("承認済み問題の形式が不正です");
@@ -268,9 +273,10 @@ export class SupabaseReviewRepository {
     if (ids.length === 0) return [];
     const { data, error } = await this.supabase
       .from("learning_objects")
-      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status")
+      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
       .in("id", ids)
-      .eq("status", "approved");
+      .eq("status", "approved")
+      .eq("grounding_status", "grounded");
     if (error) throw new Error(`学習問題を取得できませんでした: ${error.message}`);
     const rows = z.array(objectRowSchema).safeParse(data as unknown);
     if (!rows.success) throw new Error("学習問題の形式が不正です");
@@ -308,6 +314,9 @@ export class SupabaseReviewRepository {
         acceptedAnswers: row.accepted_answers, explanation: row.explanation, hint: row.hint,
         misconception: row.misconception, importance: row.importance, sourcePageStart: row.source_page_start,
         sourcePageEnd: row.source_page_end, sourceExcerpt: row.source_excerpt,
+        groundingStatus: row.grounding_status,
+        groundingFlags: row.grounding_flags,
+        groundingCheckedAt: row.grounding_checked_at,
       }];
     });
   }

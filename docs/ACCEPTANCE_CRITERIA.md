@@ -79,4 +79,14 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] Unit Testとin-memory lifecycle Integration Testを追加する。
 - [ ] P6-04のdaily prescriptionがprofileの`daily_study_minutes`とexam contextを実際のqueueへ使用する。これはP6-04の後続統合完了ゲートである。
 
-P6-02以降のgrounding quality、feedback、daily prescription、product events、beta onboardingは未実装である。
+### P6-02 — Grounding Quality v1
+
+- [x] source document/chunk/document対応、ページ、抜粋、答え・許容解答、answer leak、duplicate、validation、approvalを決定論的に確認し、全quality flagと優先代表statusを保存する。
+- [x] Unicode NFKC・全半角・大小文字・空白・改行・句読点の正規化と、意味類似に依存しない文字n-gram照合を実装する。
+- [x] 生成、根拠/回答編集、status/validation/userEdited変更、duplicate link、手動操作後に旧結果を失効・再検証できる。
+- [x] `approved && grounded`だけをapplication repositoryとstudy-session RPCの通常キューへ入れる。`weak_evidence`も自動出題しない。
+- [x] 一覧、詳細、回答後でPDF名・ページ・抜粋・自然な品質表示・検証日時・signed URL導線を示し、詳細から再検証できる。
+- [x] quality列の直接更新を拒否し、所有者検証済みRPCだけが結果を書き込む。local Supabaseでcross-user RLS/RPC/Storage signed URL拒否を実測する。
+- [x] Fresh Migration、Unit Test、Integration Test、local cross-user verification scriptを追加する。
+
+P6-03以降のquality feedback、daily prescription、product events、beta onboardingは未実装である。

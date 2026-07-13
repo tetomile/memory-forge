@@ -75,6 +75,18 @@ Avoid a single opaque score in the first version. Store flags plus a derived sta
 **Done when:** users can open exact source context and weak items cannot be silently auto-approved.
 **Size:** M
 
+#### Implementation record — 2026-07-13
+
+- `learning_objects`へ`grounding_status`、許可値を制約した`grounding_flags`、`grounding_checked_at`、単調増加する`grounding_version`を追加した。statusは`grounded`、`weak_evidence`、`ambiguous_answer`、`page_mismatch`、`missing_source`、`duplicate_candidate`、`answer_leak`、`needs_human_review`を型安全に扱う。
+- 判定は元PDF、chunk/document対応、ページ範囲、正規化済み抜粋、答え・許容解答、answer leak、duplicate candidate、validation、承認状態から決定論的に導く。文字列はUnicode NFKC、大小文字、全半角、空白・改行・句読点を正規化し、完全一致に加えて80%のdistinct bigram coverageだけを許可する。意味的な類似だけではgroundedにしない。
+- representative statusの優先順位は `missing_source` → `page_mismatch` → `answer_leak` → `ambiguous_answer` → `duplicate_candidate` → `weak_evidence` → `needs_human_review` → `grounded`。全flagを失わず保存する。
+- 生成直後、duplicate link保存後、承認/非公開/削除操作後、根拠・回答・許容解答・status・validation・userEditedが変わった後、手動再検証で再計算する。編集時はトリガーが旧結果を`needs_human_review`へ無効化してtimestampを消去する。再検証RPCだけが品質列を書き込める。
+- 標準学習キューと`create_study_session` RPCは`approved`かつ`grounded`だけを対象にする。安全側のv1方針として`weak_evidence`も自動出題しない。承認は根拠品質を上書きしない。
+- 一覧・詳細・回答後画面でPDF名、実ページ、抜粋、自然な日本語のstatus/flag、最終検証日時を表示し、5分で失効するsigned URLで該当ページを開ける。詳細画面から手動再検証できる。
+- local Supabaseのfresh reset、2ユーザーRLS/RPC/Storage検証、grounded-only session検証、Unit/Integration/Migration testを実行した。再現は`npx supabase db reset --local`の後に`npm run verify:p6-02:local`を実行する（テスト用認証情報やkeyは保存しない）。
+
+**P6-02 status: implemented.** P6-03のユーザーフィードバックとP6-04のdaily prescriptionは後続チケットであり、本機能の完了範囲には含めない。
+
 ---
 
 ### P6-03 Quality feedback

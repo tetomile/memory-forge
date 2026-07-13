@@ -56,6 +56,12 @@ export async function PATCH(request: NextRequest) {
     if (updated.data.length !== parsed.data.objectIds.length) {
       return NextResponse.json({ error: "一部の問題が見つからないか、操作権限がありません" }, { status: 404 });
     }
+    await Promise.all(updated.data.map(async ({ id }) => {
+      const { error: groundingError } = await supabase.rpc("revalidate_learning_object_grounding", {
+        p_learning_object_id: id,
+      });
+      if (groundingError) throw new Error(`問題の根拠を再検証できませんでした: ${groundingError.message}`);
+    }));
     return NextResponse.json({ ok: true, updated: updated.data.length });
   } catch (error: unknown) {
     if (error instanceof AuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
@@ -83,6 +89,10 @@ export async function PUT(request: NextRequest) {
       .maybeSingle();
     if (error) throw new Error(`問題を編集できませんでした: ${error.message}`);
     if (!data) return NextResponse.json({ error: "問題が見つかりません" }, { status: 404 });
+    const { error: groundingError } = await supabase.rpc("revalidate_learning_object_grounding", {
+      p_learning_object_id: data.id,
+    });
+    if (groundingError) throw new Error(`問題の根拠を再検証できませんでした: ${groundingError.message}`);
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {
     if (error instanceof AuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });

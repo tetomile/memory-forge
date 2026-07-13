@@ -30,6 +30,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260712150000_phase5_fsrs_review.sql",
       "20260713110000_phase6_course_study_profiles.sql",
       "20260713120000_phase6_course_study_profile_grants.sql",
+      "20260713150000_phase6_grounding_quality.sql",
     ]);
   });
 
@@ -85,6 +86,7 @@ describe("migration and RPC authorization manifest", () => {
     const phase5 = migration("20260712150000_phase5_fsrs_review.sql");
 
     expect(reviewRepository).toContain('.eq("status", "approved")');
+    expect(reviewRepository).toContain('.eq("grounding_status", "grounded")');
     expect(phase5).toContain("where lo.id = any(p_learning_object_ids)");
     expect(phase5).toContain("and lo.status = 'approved'");
   });
@@ -106,5 +108,18 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("revoke all on function public.validate_course_study_profile_owner() from public");
     expect(migration("20260713120000_phase6_course_study_profile_grants.sql"))
       .toContain("grant select, insert, update, delete on table public.course_study_profiles to authenticated");
+  });
+
+  it("keeps P6-02 grounding calculation owner-scoped, deterministic, and required for the study queue", () => {
+    const phase6 = migration("20260713150000_phase6_grounding_quality.sql");
+
+    expect(phase6).toContain("create type public.learning_object_grounding_status");
+    expect(phase6).toContain("grounding_flags text[] not null default '{}'");
+    expect(phase6).toContain("grounding_version integer not null default 0");
+    expect(phase6).toContain("create or replace function public.revalidate_learning_object_grounding(p_learning_object_id uuid)");
+    expect(phase6).toContain("if auth.uid() is null or not public.owns_learning_object(p_learning_object_id)");
+    expect(phase6).toContain("revoke insert, update on table public.learning_objects from anon, authenticated");
+    expect(phase6).toContain("grant execute on function public.revalidate_learning_object_grounding(uuid) to authenticated");
+    expect(phase6).toContain("and lo.grounding_status = 'grounded'");
   });
 });

@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   RotateCcw,
   Save,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { z } from "zod";
@@ -23,9 +24,16 @@ import {
 } from "@/features/learning/schema";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import {
+  groundingQualityFlagSchema,
+  groundingQualityFlagLabel,
+  groundingStatusLabel,
+  groundingStatusSchema,
+} from "@/features/grounding/quality";
+import {
   actOnLearningObjects,
   editLearningObject,
   openLearningObjectSource,
+  revalidateLearningObjectGrounding,
   regenerateLearningObject,
 } from "@/lib/supabase/learning-client";
 import { createClient } from "@/lib/supabase/client";
@@ -48,6 +56,10 @@ const detailSchema = z.object({
   source_page_end: z.number().int().positive(),
   source_excerpt: z.string(),
   source_chunk_ids: z.array(z.uuid()),
+  grounding_status: groundingStatusSchema,
+  grounding_flags: z.array(groundingQualityFlagSchema),
+  grounding_checked_at: z.string().nullable(),
+  grounding_version: z.number().int().nonnegative(),
   status: learningObjectStatusSchema,
   user_edited: z.boolean(),
   is_regeneration_candidate: z.boolean(),
@@ -70,7 +82,8 @@ const DETAIL_SELECT: string = `
   id, type, prompt, answer, accepted_answers, explanation, hint, misconception,
   importance, estimated_difficulty, ai_confidence, validation_status,
   validation_issues, source_page_start, source_page_end, source_excerpt,
-  source_chunk_ids, status, user_edited, is_regeneration_candidate,
+  source_chunk_ids, grounding_status, grounding_flags, grounding_checked_at,
+  grounding_version, status, user_edited, is_regeneration_candidate,
   generated_at, updated_at,
   knowledge_item:knowledge_items!learning_objects_knowledge_item_id_fkey(title),
   source_document:documents!learning_objects_source_document_id_fkey(filename)
@@ -175,6 +188,19 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
     }
   }
 
+  async function revalidate() {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      await revalidateLearningObjectGrounding(detail.id);
+      await load();
+    } catch (groundingError: unknown) {
+      setError(groundingError instanceof Error ? groundingError.message : "根拠を再検証できませんでした");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!supabase) return <SetupNotice />;
   if (loading) return <div className="panel grid min-h-72 place-items-center"><LoaderCircle className="animate-spin" size={20} /></div>;
   if (!detail) return <div className="panel p-6"><p role="alert" className="text-sm text-red-700">{error ?? "問題が見つかりません"}</p></div>;
@@ -190,6 +216,7 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
               <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : "Cloze"}</Badge>
               <Badge>{detail.status}</Badge>
               <Badge>{detail.validation_status}</Badge>
+              <Badge>{groundingStatusLabel(detail.grounding_status)}</Badge>
               {detail.is_regeneration_candidate && <Badge>再生成候補</Badge>}
               {detail.user_edited && <Badge>編集済み</Badge>}
             </div>
@@ -228,7 +255,12 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
             <h2 className="font-semibold">元PDF根拠</h2>
             <p className="mt-1 text-xs text-[var(--muted)]">{detail.source_document.filename} · p.{detail.source_page_start === detail.source_page_end ? detail.source_page_start : `${detail.source_page_start}–${detail.source_page_end}`} · {detail.source_chunk_ids.length} chunks</p>
             <blockquote className="mt-4 border-l-2 border-[var(--accent)] pl-4 text-sm leading-7">{detail.source_excerpt}</blockquote>
-            <button className="button-secondary mt-4 text-xs" type="button" onClick={() => void openSource()}><ExternalLink size={14} />該当ページを開く（5分間有効）</button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className="button-secondary text-xs" type="button" onClick={() => void openSource()}><ExternalLink size={14} />該当ページを開く（5分間有効）</button>
+              <button className="button-secondary text-xs" type="button" disabled={busy} onClick={() => void revalidate()}><ShieldCheck size={14} />根拠を再検証</button>
+            </div>
+            <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{groundingStatusLabel(detail.grounding_status)}{detail.grounding_checked_at ? ` · 最終検証 ${new Date(detail.grounding_checked_at).toLocaleString("ja-JP")}` : " · 未検証"}</p>
+            {detail.grounding_flags.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs leading-5 text-amber-900">{detail.grounding_flags.map((flag) => <li key={flag}>{groundingQualityFlagLabel(flag)}</li>)}</ul>}
           </div>
         </div>
       </section>

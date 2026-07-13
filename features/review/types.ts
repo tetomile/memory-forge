@@ -1,5 +1,6 @@
 import type { LearningObjectType } from "@/features/learning/schema";
 import type { KnowledgeImportance } from "@/features/knowledge/types";
+import type { GroundingQualityFlag, GroundingStatus } from "@/features/grounding/quality";
 
 export type ReviewRating = "again" | "hard" | "good" | "easy";
 export type FsrsState = "new" | "learning" | "review" | "relearning";
@@ -42,6 +43,9 @@ export type ApprovedLearningObject = {
   sourcePageStart: number;
   sourcePageEnd: number;
   sourceExcerpt: string;
+  groundingStatus?: GroundingStatus;
+  groundingFlags?: GroundingQualityFlag[];
+  groundingCheckedAt?: string | null;
 };
 
 export type ReviewQueueItem = {

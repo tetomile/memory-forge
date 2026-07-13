@@ -33,6 +33,7 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - review logは監査可能な追記型。自動判定、ユーザー修正、前後state、前後due、session、idempotency keyを別列に保存し、過去値を書き換えない。
 - `study_session_items`はsession内の順序と完了logを保持し、同じLearning Objectを同一sessionへ重複登録しない。state/log/session/itemの書込みは所有権を検証するRPC transactionに限定する。
 - `course_study_profiles`はcourseごとに一意で、course ownerと同じ`user_id`、更新ごとの`profile_version`、onboarding completionを持つ。profileの試験日・利用可能時間・試験contextはP6-04のplanning inputであり、FSRS stateを変更しない。
+- `learning_objects`のGrounding Quality v1は`grounding_status`、許可された`grounding_flags`配列、最終確認時刻、単調増加`grounding_version`を持つ。元PDF・chunk・ページ・抜粋・回答/許容解答の決定論的検証の結果であり、クライアント入力で直接更新できない。通常キューは`approved && grounded`だけを読む。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。

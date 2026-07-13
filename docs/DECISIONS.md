@@ -91,3 +91,7 @@ North Star MetricはWeekly Verified Retained Recalls（WVRR）とする。カー
 ## D-023 — Closed beta follows Phase 6 P0, not feature completeness
 
 Phase 6 P0のtrust、daily prescription、計測、onboardingのexit gateを満たした時点でclosed betaを開始する。高度な問題形式や収益化を待ってbetaを遅らせない。
+
+## D-024 — Grounding is deterministic and blocks by default
+
+Grounding Quality v1はAI confidenceや意味類似だけで安全と判断しない。PDF/document/chunk/page/excerptと正規化済み文字列の決定論的規則を保存し、複数のquality flagから優先代表statusを導出する。`approved && grounded`だけを標準学習へ入れ、`weak_evidence`もP6-03のfeedback calibrationが得られるまでは安全側で除外する。品質結果は所有者検証済みRPCだけが変更でき、編集後は必ず再検証する。

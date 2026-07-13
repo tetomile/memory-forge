@@ -90,3 +90,13 @@ export async function openLearningObjectSource(objectId: string): Promise<void> 
   if (!parsed.success) throw new Error("PDF根拠URLの形式が不正です");
   window.open(parsed.data.url, "_blank", "noopener,noreferrer");
 }
+
+export async function revalidateLearningObjectGrounding(objectId: string): Promise<void> {
+  const response = await fetch("/api/learning-objects/grounding", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ objectId }),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(errorSchema.safeParse(body).data?.error ?? "根拠を再検証できませんでした");
+}

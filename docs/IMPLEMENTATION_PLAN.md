@@ -72,6 +72,18 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 
 **P6-04後続統合ゲート:** `daily_study_minutes`、`exam_date`、`exam_type`を実際のdaily prescription queueへ使用する確認はP6-04の完了条件とする。P6-04完了まではprofile値は保存されても日次キューへ反映されない。
 
+### P6-02 — Grounding Quality v1（実装完了）
+
+**Goal:** Learning Objectの根拠品質を不透明なAI scoreへ委ねず、元PDFとの対応から決定論的に確認し、安全でない問題を通常学習から除外する。
+
+**2026-07-13で完了したチケット内作業:**
+
+- 新規Migrationでstatus/flag/timestamp/version、grounded queue index、owner認可済み`SECURITY DEFINER`再検証RPC、編集時の失効trigger、クライアントの品質列直接更新を拒否するcolumn privilegeを追加した。
+- source document/chunk/page/excerpt、answer/accepted answers、answer leak、duplicate、validation、approvalをNFKC・文字n-gramを含む決定論的な規則で評価し、全flagと優先代表statusを保存する。
+- generation、duplicate検出、承認操作後、編集後、手動操作から再検証を接続し、`approved && grounded`以外をrepository/RPC双方の学習キューから除外した。`weak_evidence`も安全側で除外する。
+- 一覧・詳細・回答後で根拠PDF/ページ/抜粋、自然な日本語の品質状態・flag・最終検証日時、有限期限のsigned URLを表示し、詳細画面に再検証を追加した。
+- Unit/Integration/Migration testと、fresh local Supabase上の2ユーザーRLS/RPC/Storage signed URL/grounded-only session実測を追加した。`npm run verify:p6-02:local`はkeyを保存せずにこの実測を再現する。
+
 ## Phase 6 P1 — Medical generation quality
 
 medical knowledge taxonomy、question-type router、cause/effect、compare/contrast、prompt/model version、owner-created contentによるblinded evaluation set、"Why now?"表示を扱う。P0のactivation・trustを先に検証する。

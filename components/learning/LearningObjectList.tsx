@@ -24,6 +24,12 @@ import {
 } from "@/features/learning/schema";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import {
+  groundingQualityFlagLabel,
+  groundingQualityFlagSchema,
+  groundingStatusLabel,
+  groundingStatusSchema,
+} from "@/features/grounding/quality";
+import {
   actOnLearningObjects,
   regenerateLearningObject,
 } from "@/lib/supabase/learning-client";
@@ -50,6 +56,9 @@ const objectRowSchema = z.object({
   source_page_start: z.number().int().positive(),
   source_page_end: z.number().int().positive(),
   source_excerpt: z.string(),
+  grounding_status: groundingStatusSchema,
+  grounding_flags: z.array(groundingQualityFlagSchema),
+  grounding_checked_at: z.string().nullable(),
   status: learningObjectStatusSchema,
   user_edited: z.boolean(),
   is_regeneration_candidate: z.boolean(),
@@ -85,7 +94,8 @@ const OBJECT_SELECT: string = `
   id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation,
   hint, misconception, importance, estimated_difficulty, ai_confidence,
   validation_status, validation_issues, source_document_id, source_page_start,
-  source_page_end, source_excerpt, status, user_edited,
+  source_page_end, source_excerpt, grounding_status, grounding_flags,
+  grounding_checked_at, status, user_edited,
   is_regeneration_candidate, created_at,
   knowledge_item:knowledge_items!inner(
     title, hierarchy_path, course_id,
@@ -271,7 +281,7 @@ export function LearningObjectList() {
         <div className="space-y-3">
           {objects.map((object) => {
             const duplicate = candidateLinks.find((link) => link.object_a_id === object.id || link.object_b_id === object.id);
-            const needsReview = object.status === "needs_review" || object.validation_status !== "valid";
+            const needsReview = object.status === "needs_review" || object.validation_status !== "valid" || object.grounding_status !== "grounded";
             return (
               <article className={`panel p-5 sm:p-6 ${needsReview ? "border-amber-300" : ""} ${object.status === "hidden" ? "opacity-65" : ""}`} key={object.id}>
                 <div className="flex items-start gap-3">
@@ -280,12 +290,14 @@ export function LearningObjectList() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{object.type === "atomic_qa" ? "Atomic Q&A" : "Cloze"}</span>
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${needsReview ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>{statusLabel(object.status)} · {validationLabel(object.validation_status)}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${object.grounding_status === "grounded" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{groundingStatusLabel(object.grounding_status)}</span>
                       {object.is_regeneration_candidate && <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-semibold text-blue-800">再生成候補</span>}
                       {object.user_edited && <span className="text-[10px] text-[var(--accent-deep)]">編集済み</span>}
                     </div>
                     <p className="mt-3 text-base font-semibold leading-7">{renderPrompt(object.prompt)}</p>
                     <p className="mt-2 text-sm leading-6"><span className="font-semibold text-[var(--accent-deep)]">答え:</span> {object.answer}</p>
                     <p className="mt-2 text-[11px] text-[var(--muted)]">{object.knowledge_item.course.title} · {object.knowledge_item.title} · {object.source_document.filename} p.{pageLabel(object)} · confidence {Math.round(object.ai_confidence * 100)}%</p>
+                    <p className="mt-1 text-[11px] text-[var(--muted)]">最終根拠検証: {object.grounding_checked_at ? new Date(object.grounding_checked_at).toLocaleString("ja-JP") : "未検証"}{object.grounding_flags.length > 0 ? ` · ${object.grounding_flags.map(groundingQualityFlagLabel).join(" / ")}` : ""}</p>
                     {needsReview && object.validation_issues.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-900"><AlertTriangle className="mr-2 inline" size={13} />{object.validation_issues.join(" / ")}</div>}
                     {duplicate && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">重複候補 {Math.round(duplicate.similarity_score * 100)}% — {duplicate.rationale}</div>}
                     <details className="mt-3 rounded-xl border border-[var(--line)] bg-white/50 p-3">
