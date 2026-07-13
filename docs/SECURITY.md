@@ -78,7 +78,15 @@
 
 P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedback、P6-04のdaily prescriptionは実装済みである。P6-04はcaller-scoped APIとowner-only RLSで処方を読む。direct table mutationをrevokeし、`save_study_prescription`は`auth.uid()`、course ownership/active status、current profile version、各`approved && grounded` Learning Objectを確認する。`start_study_prescription`とdeleteも同じ所有者を確認し、他ユーザーのcourse/object/prescriptionを引数にしても操作できない。trigger helperはpublic executeからrevokeする。local Supabaseで2ユーザーのselect、start/delete、foreign course RPC、profile version偽装、direct user ID偽装、rated-answer後の同期を実測した。
 
-処方の入力fingerprintにはprofile/review/objectの安全な構造値だけを使い、PDF本文、source excerpt全文、問題/回答、パスワード、tokenを保存・ログ出力しない。Product Eventは依然P6-06の後続であり、raw PDF本文、全文回答、患者情報、API keyを保存しない。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+処方の入力fingerprintにはprofile/review/objectの安全な構造値だけを使い、PDF本文、source excerpt全文、問題/回答、パスワード、tokenを保存・ログ出力しない。P6-06 Product Eventもraw PDF本文、全文回答、患者情報、API keyを保存しない。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+
+## Controls implemented in Phase 6 P6-06
+
+- `product_events` has owner-only select RLS and no `authenticated` direct insert, update, or delete privilege. The browser sends interaction observations only through `/api/product-events`; the authenticated server derives the user from `auth.uid()` and never accepts a user ID.
+- `record_product_event` uses `SECURITY DEFINER`, `set search_path = ''`, fixed typed arguments, event-specific property checks, idempotency, and owner verification for every optional entity ID. Foreign course/document/Knowledge Item/Learning Object/prescription/session/review-log/feedback IDs are rejected.
+- Zod and SQL both reject non-allowlisted or nested properties, PII-like keys, URLs, content, answers, comments, goals, credentials, IP/user-agent/fingerprint/cookies. Internal tracking logs retain only event name and coarse error category.
+- Raw events are first-party only, retained for 180 days, deleted with the user, and purged only by `service_role`. There is no external analytics provider, cookie, fingerprint, or client-exposed service-role key.
+- Activation/retention/WVRR APIs are caller-scoped and accept no user ID. Aggregate metrics and purge are service-role-only; no general-user event browser or admin analytics UI exists.
 
 ## Threats
 

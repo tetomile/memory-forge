@@ -9,6 +9,8 @@ import { isSameOriginRequest } from "@/lib/http/security";
 import { requireOpenAIEnv } from "@/lib/server-env";
 import { SupabaseLearningObjectRepository } from "@/lib/supabase/learning-server";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const requestSchema = z.object({ knowledgeItemId: z.uuid() });
 
@@ -39,6 +41,15 @@ export async function POST(request: NextRequest) {
       knowledgeItemId: parsed.data.knowledgeItemId,
       repository: new SupabaseLearningObjectRepository(supabase),
       provider: new OpenAIKnowledgeProvider(openAIEnv.apiKey, openAIEnv.model),
+    });
+    await trackProductEventBestEffort(supabase, {
+      eventName: "learning_objects_generated",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "learning_object_list",
+      entityIds: { knowledgeItemId: result.knowledgeItemId },
+      idempotencyKey: productEventIdempotencyKey("learning_objects_generated", `${result.checkpointId}:${result.status}`),
+      properties: { generation_count: result.generatedCount, provider_id: "openai", model_id: openAIEnv.model },
     });
     return NextResponse.json(result);
   } catch (error: unknown) {

@@ -105,7 +105,7 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] profile/review/object入力fingerprintを持つsnapshot、profile version変更時の再生成、処方限定study session、rating後の完了同期を実装する。
 - [x] owner-only RLS、認可済みRPC、foreign course/object/profile-version/user-id偽装拒否、fresh local Migration、実2-user検証、Unit/Integration/Migration testを追加する。
 
-P6-05のactionable dashboard、P6-06 product events、P6-07 beta onboardingは未実装であり、Phase 6 P0全体は未完了である。
+P6-06 Product Events is implemented below. P6-07 beta onboarding/sample course remains unimplemented, so Phase 6 P0全体は未完了である。
 # P6-05 Actionable Dashboard acceptance record
 
 - [x] Primary Action prioritizes an active session, an existing prescription, plan creation, approval, and PDF upload without mock data.
@@ -114,4 +114,15 @@ P6-05のactionable dashboard、P6-06 product events、P6-07 beta onboardingは�
 - [x] Navigation performs an existing action: start/resume study, prescription recalculation, profile settings, upload, approval, chapter study/list, Knowledge Item list, quality list, session result.
 - [x] Loading, empty, error, partial-error/retry, responsive layout, keyboard focus, headings, alerts, and textual status are implemented without a new UI library.
 - [x] No dashboard-specific table/RPC is needed; caller-scoped API plus existing RLS/RPC boundaries are retained and local two-user verification is documented.
-- [x] P6-05 unit/integration tests and the manual procedure are present. P6-06 Product Events and P6-07 onboarding/sample course are not claimed as implemented.
+- [x] P6-05 unit/integration tests and the manual procedure are present.
+
+### P6-06 — Privacy-safe Product Events
+
+- [x] first-party `product_events` stores typed name/version/source/route, owner-checked entity IDs, deterministic idempotency, and restricted properties.
+- [x] unknown/nested/free-text/URL/PII/content/credential properties are rejected by Zod and DB validation; no external analytics, cookies, or fingerprinting are used.
+- [x] direct client insert/update/delete is denied; own select is RLS-scoped; the tracking RPC derives `auth.uid()` and rejects foreign entity IDs.
+- [x] Product Events are best-effort observations; PDF, generation, approval, prescription, session/FSRS, and feedback core successes do not depend on event persistence.
+- [x] activation milestones, one-time activation, TTFV, timezone D1/D7, and WVRR use authoritative domain records and safe review snapshots.
+- [x] raw-event retention is 180 days with a service-only purge function; user deletion cascades and deleted entities use `SET NULL` references.
+- [x] fresh reset, local two-user RLS/RPC/privacy/idempotency/activation verification, Unit/Integration tests, typecheck, lint, test, and build are recorded in [P6_06_PRODUCT_EVENTS_VERIFICATION.md](P6_06_PRODUCT_EVENTS_VERIFICATION.md).
+- [ ] P6-07 onboarding/sample course is not implemented; Phase 6 P0 is not complete.

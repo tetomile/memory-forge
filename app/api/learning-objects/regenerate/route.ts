@@ -13,6 +13,8 @@ import { isSameOriginRequest } from "@/lib/http/security";
 import { requireOpenAIEnv } from "@/lib/server-env";
 import { SupabaseLearningObjectRepository } from "@/lib/supabase/learning-server";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const requestSchema = z.discriminatedUnion("target", [
   z.object({
@@ -54,8 +56,17 @@ export async function POST(request: NextRequest) {
           knowledgeItemId: parsed.data.knowledgeItemId,
           repository,
           provider,
-          ...(parsed.data.forceType ? { forceType: parsed.data.forceType } : {}),
-        });
+        ...(parsed.data.forceType ? { forceType: parsed.data.forceType } : {}),
+      });
+    await trackProductEventBestEffort(supabase, {
+      eventName: "learning_objects_generated",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "learning_object_list",
+      entityIds: parsed.data.target === "object" ? { learningObjectId: parsed.data.objectId } : { knowledgeItemId: parsed.data.knowledgeItemId },
+      idempotencyKey: productEventIdempotencyKey("learning_objects_generated", `regeneration:${ids.join("_")}`),
+      properties: { generation_count: ids.length, provider_id: "openai", model_id: openAIEnv.model },
+    });
     return NextResponse.json({ ok: true, candidateIds: ids });
   } catch (error: unknown) {
     console.error("Learning Object regeneration failed", {

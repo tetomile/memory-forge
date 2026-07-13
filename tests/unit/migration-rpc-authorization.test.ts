@@ -33,6 +33,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713150000_phase6_grounding_quality.sql",
       "20260713160000_phase6_learning_object_feedback.sql",
       "20260713170000_phase6_daily_prescriptions.sql",
+      "20260713180000_phase6_product_events.sql",
     ]);
   });
 

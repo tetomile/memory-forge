@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSameOriginRequest } from "@/lib/http/security";
 import { createClient } from "@/lib/supabase/server";
 import { SupabaseReviewRepository } from "@/lib/supabase/review-server";
+import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const requestSchema = z.object({
   mode: z.enum(["today", "new", "review", "course", "minutes_5", "minutes_10"]),
@@ -15,7 +17,7 @@ const requestSchema = z.object({
 
 export async function GET() {
   try {
-    const repository = await authenticatedRepository();
+    const { repository } = await authenticatedRepository();
     return NextResponse.json({ active: await repository.getActiveSession() });
   } catch (error: unknown) {
     return errorResponse(error);
@@ -27,24 +29,34 @@ export async function POST(request: NextRequest) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "学習セッションの条件が不正です" }, { status: 400 });
   try {
-    const repository = await authenticatedRepository();
+    const { repository, supabase } = await authenticatedRepository();
     const plannedMinutes = parsed.data.mode === "minutes_5" ? 5 : parsed.data.mode === "minutes_10" ? 10 : 30;
-    return NextResponse.json(await repository.createSession({
+    const snapshot = await repository.createSession({
       mode: parsed.data.mode,
       courseId: parsed.data.courseId,
       plannedMinutes,
       ...(parsed.data.chapter === undefined ? {} : { chapter: parsed.data.chapter }),
-    }));
+    });
+    await trackProductEventBestEffort(supabase, {
+      eventName: "study_session_started",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "study_session",
+      entityIds: { studySessionId: snapshot.session.id, courseId: snapshot.session.courseId },
+      idempotencyKey: productEventIdempotencyKey("study_session_started", snapshot.session.id),
+      properties: { queue_type: parsed.data.mode, estimated_minutes: plannedMinutes },
+    });
+    return NextResponse.json(snapshot);
   } catch (error: unknown) {
     return errorResponse(error);
   }
 }
 
-async function authenticatedRepository(): Promise<SupabaseReviewRepository> {
+async function authenticatedRepository(): Promise<{ repository: SupabaseReviewRepository; supabase: Awaited<ReturnType<typeof createClient>> }> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new AuthenticationError("ログインが必要です");
-  return new SupabaseReviewRepository(supabase);
+  return { repository: new SupabaseReviewRepository(supabase), supabase };
 }
 
 function errorResponse(error: unknown) {

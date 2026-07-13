@@ -177,7 +177,7 @@ Every metric must link to an action. Avoid decorative analytics.
 - A chapter-scoped course session filters only existing `approved && grounded` objects before using the existing FSRS ranking and `create_study_session` RPC. It does not alter FSRS scheduling rules or add a migration.
 - The manual procedure and automated/local verification boundary are recorded in [P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md).
 
-**P6-05 status: implemented.** P6-06 Product Events and P6-07 onboarding/sample course remain incomplete; Phase 6 P0 as a whole is not complete.
+**P6-05 status: implemented.** P6-06 is implemented below. P6-07 onboarding/sample course remains incomplete; Phase 6 P0 as a whole is not complete.
 
 ---
 
@@ -185,7 +185,7 @@ Every metric must link to an action. Avoid decorative analytics.
 
 **User story:** As the product owner, I can tell whether users reach the first study value without storing private study content.
 
-Implement the events in [METRICS.md](METRICS.md).
+Implement the first-party events in [METRICS.md](METRICS.md) without external analytics providers.
 
 Constraints:
 
@@ -196,9 +196,19 @@ Constraints:
 - deletion cascade or deletion workflow
 - owner-scoped access
 
-**DB:** `product_events` with restricted metadata schema.
-**Done when:** activation, TTFV, and D7 retention can be calculated from events.
+**DB:** `product_events` with restricted metadata schema. Review-log metric snapshots preserve only question type, approval/grounding state, pre-reveal answer submission, prior exposure, immediate-relearning, and test-data flags.
+**Done when:** activation, TTFV, D1/D7, and WVRR are calculated from authoritative domain tables; Events remain observations only.
 **Size:** M
+
+#### Implementation record — 2026-07-14
+
+- Added first-party Product Events with typed taxonomy/version/source/route values, owner-scoped entities, 180-day retention, user cascade, entity `SET NULL`, direct-mutation denial, and a fixed-search-path `auth.uid()` owner-checking RPC.
+- Zod and database checks reject unknown/nested/free-text properties, URLs, PII-like keys, content fields, answers, credentials, and tracking identifiers. The policy is reject rather than silently drop.
+- Added best-effort server/client tracking, deterministic idempotency, Activation Status, D1/D7, WVRR, protected aggregate/purge operations, and no external provider/cookie/fingerprint/analytics UI.
+- Connected dashboard, course/profile, upload/processing, Learning Object, prescription, session/review, and feedback success paths. Tracking failure cannot roll back core actions.
+- Added Unit/Integration tests, `verify:p6-06:local`, fresh reset, and two-user RLS/RPC/property/idempotency/activation verification. P6-07 stays out of scope.
+
+**P6-06 status: implemented.** Phase 6 P0 remains incomplete until P6-07 is complete.
 
 ---
 

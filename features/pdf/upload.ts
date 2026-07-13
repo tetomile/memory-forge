@@ -7,6 +7,8 @@ import {
   safePdfFilename,
   validatePdfFile,
 } from "@/features/pdf/validation";
+import { productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
 
 export const courseUploadSchema = z.object({
   title: z.string().trim().min(1, "教材名を入力してください").max(200),
@@ -106,6 +108,14 @@ export async function uploadPdfBatch(input: {
 
       documentId = makeId();
       storagePath = `${input.userId}/${courseId}/${documentId}/${safePdfFilename(file.name)}`;
+      trackClientProductEventBestEffort({
+        eventName: "document_upload_started",
+        eventVersion: 1,
+        routeKey: "upload",
+        entityIds: { courseId },
+        idempotencyKey: productEventIdempotencyKey("document_upload_started", documentId),
+        properties: { count: 1 },
+      });
       emit(input.onEvent, file.key, documentId, "uploading", 20, "非公開Storageへ保存しています");
       await input.gateway.uploadObject(storagePath, bytes, file.type);
 
@@ -125,6 +135,14 @@ export async function uploadPdfBatch(input: {
       }
       registered = true;
       registeredCount += 1;
+      trackClientProductEventBestEffort({
+        eventName: "document_upload_completed",
+        eventVersion: 1,
+        routeKey: "upload",
+        entityIds: { courseId, documentId },
+        idempotencyKey: productEventIdempotencyKey("document_upload_completed", documentId),
+        properties: { count: 1 },
+      });
 
       emit(input.onEvent, file.key, documentId, "processing", 40, "ページ単位でテキストを抽出しています");
       const processing = await input.gateway.processDocument(documentId, (snapshot) => {

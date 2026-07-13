@@ -96,7 +96,7 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 - 一覧・詳細・回答表示後へ展開式UIを追加し、肯定/難易度/問題報告を分離した。送信済み表示、コメント、解除、失敗時の再試行を備え、Again/Hard/Good/Easyとは別目的であることを明示した。
 - Unit/Integration/Migration test、fresh local reset、2ユーザーのcreate/read/update/delete/cross-user/forgery実測を追加した。`npm run verify:p6-03:local`で再現できる。feedbackはGroundingを自動変更せず、AIやuser contentを自動修正しない。
 
-**後続事項:** P6-P1のprompt/provider/model version tracking後に正規versionとのsegmentを追加する。P6-04は実装済み。P6-05 dashboard、P6-06 privacy-safe Product Eventは未実装である。
+**後続事項:** P6-P1のprompt/provider/model version tracking後に正規versionとのsegmentを追加する。P6-04、P6-05 dashboard、P6-06 privacy-safe Product Eventは実装済みである。
 
 ### P6-04 — Daily Learning Prescription（実装完了）
 
@@ -117,10 +117,21 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 
 - caller-scoped dashboard summary API、Primary Action、複数active courseの決定論的な選択、P6-04処方の詳細と再計算/開始、7日forecast、chapter coverage、quality summary、recent sessionsを追加した。
 - standard learning queueには引き続き`approved && grounded`のみを入れる。dashboardはgrounding/feedback/FSRSを直接変更せず、既存の認可済み画面・RPCへリンクする。
-- chapterリンクはcourseとchapterを渡して既存FSRS queue/rankingでsessionを作る。P6-04の処方ロジック、P6-06 telemetry、P6-07 sample courseは再実装しない。
+- chapterリンクはcourseとchapterを渡して既存FSRS queue/rankingでsessionを作る。P6-04の処方ロジック、P6-06 telemetryは再実装しない。P6-07 sample courseは未実装である。
 - 新Migrationは不要。既存のcourse/status、review state due、session status、feedback、grounded queue indexを利用する。unit/integration testと手動検証は[P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md)に記録する。
 
-**Phase 6 P0全体:** 未完了（P6-06、P6-07が残る）。
+**Phase 6 P0全体:** 未完了（P6-07が残る）。
+
+### P6-06 — Privacy-safe Product Events（実装完了）
+
+**Goal:** 個人情報・教材本文・回答を収集せず、Activation、TTFV、導線、処方、session、qualityをfirst-partyで計測する。
+
+- `20260713180000_phase6_product_events.sql`にtyped event/version/source/route、専用entity参照、owner RLS/privilege、idempotency、180日retention、service-only purge、Activation/retention/WVRR/aggregate RPCを追加した。
+- `features/product-events`のZod schema/metric functionsと`lib/product-events`のserver/client tracking boundaryを追加した。property allowlist外・自由文・URL・PII/credential/contentはrejectする。
+- Dashboard、course/profile、PDF upload/process、Learning Object generation/approval/edit/rejection/grounding、prescription、session/review、feedbackの成功後へbest-effortで接続した。core actionはevent失敗で失敗しない。
+- Unit/Integration test、fresh local reset、`npm run verify:p6-06:local`のtwo-user RLS/RPC/foreign entity/privacy/idempotency/activation検証を実行する。記録は[P6_06_PRODUCT_EVENTS_VERIFICATION.md](P6_06_PRODUCT_EVENTS_VERIFICATION.md)。
+
+**Phase 6 P0全体:** 未完了（P6-07のみ残る）。
 
 ## Phase 6 P1 — Medical generation quality
 

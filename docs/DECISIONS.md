@@ -111,3 +111,7 @@ P6-04はprofile、exam日、importance、chapter coverage、過去のAgain/lapse
 ## D-027 — Dashboard is an actionable read model, not a second scheduler
 
 P6-05はP6-04の処方、P6-02のgrounding、P6-03のfeedback、Phase 5のFSRS sessionを一つのowner-scoped read modelとして表示する。順位はactive session、overdue、plan risk、exam date、essential unlearned、titleの決定論的順序とする。dashboardはFSRS値、grounding status、feedback、profileを直接更新せず、既存の認可済み操作へ遷移する。Product Event保存はP6-06、sample course/onboardingはP6-07まで導入しない。
+
+## D-028 — Product Events are privacy-safe observations with reject-by-default properties
+
+P6-06 uses only first-party Supabase Product Events. They are observations for funnels and navigation, never a substitute for review logs/states, prescriptions, sessions, feedback, or grounding. Event names, version, source, route key, entity IDs, and per-event primitive property allowlists are typed. Unknown, nested, PII-like, URL, content, answer, comment, goal, credential, and fingerprint/cookie properties are rejected rather than silently dropped. The browser has no direct table mutation; server/client helper calls use an `auth.uid()` owner-checking RPC and deterministic idempotency. Tracking is best-effort, raw events are retained 180 days, and only service-role maintenance can purge them. P6-07 may reuse the caller-scoped Activation Status API but does not gain onboarding UI from this ticket.

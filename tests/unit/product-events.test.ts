@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  PRODUCT_EVENT_VERSION,
+  productEventErrorCategory,
+  productEventIdempotencyKey,
+  productEventInputSchema,
+  productEventNameSchema,
+  productEventRouteKeySchema,
+  productEventSourceSchema,
+} from "@/features/product-events/schema";
+
+describe("privacy-safe Product Event schema", () => {
+  it("only accepts the versioned taxonomy, source, and route enums", () => {
+    expect(productEventNameSchema.safeParse("recall_attempt_completed").success).toBe(true);
+    expect(productEventNameSchema.safeParse("free_form_event").success).toBe(false);
+    expect(productEventSourceSchema.safeParse("route_handler").success).toBe(true);
+    expect(productEventSourceSchema.safeParse("browser_sdk").success).toBe(false);
+    expect(productEventRouteKeySchema.safeParse("dashboard").success).toBe(true);
+    expect(productEventRouteKeySchema.safeParse("/dashboard?course=secret").success).toBe(false);
+  });
+
+  it("uses a typed initial event version and deterministic idempotency keys", () => {
+    const parsed = productEventInputSchema.parse(validEvent());
+    expect(parsed.eventVersion).toBe(PRODUCT_EVENT_VERSION);
+    expect(productEventIdempotencyKey("dashboard_viewed", "course:today")).toBe("dashboard_viewed:course:today");
+    expect(() => productEventIdempotencyKey("dashboard_viewed", " ")).toThrow();
+  });
+
+  it("allows only the property allowlist for an event", () => {
+    expect(productEventInputSchema.safeParse(validEvent({ properties: { count: 1 } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_upload_started", properties: { count: 1 } })).success).toBe(true);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_upload_started", properties: { duration_ms: 100 } })).success).toBe(false);
+  });
+
+  it("rejects nested data, payloads, PII-like keys, URLs, and free text", () => {
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_upload_started", properties: { email: "x" } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_processing_failed", properties: { error_category: "https://private.example" } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_processing_failed", properties: { error_category: { nested: "x" } } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_processing_failed", properties: { error_category: "x".repeat(81) } })).success).toBe(false);
+  });
+
+  it("maps errors to coarse, content-free categories", () => {
+    expect(productEventErrorCategory(new Error("PDF extraction failed"))).toBe("processing");
+    expect(productEventErrorCategory(new Error("permission denied"))).toBe("authorization");
+    expect(productEventErrorCategory(new Error("unclassified"))).toBe("unknown");
+  });
+});
+
+function validEvent(overrides: Record<string, unknown> = {}) {
+  return {
+    eventName: "dashboard_viewed",
+    source: "route_handler",
+    routeKey: "dashboard",
+    idempotencyKey: "dashboard_viewed:today",
+    properties: {},
+    ...overrides,
+  };
+}

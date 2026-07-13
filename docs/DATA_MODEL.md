@@ -14,6 +14,7 @@ study_prescriptions 0..1─N study_sessions
 documents 1─N processing_jobs
 processing_jobs 1─N knowledge_extraction_batches 1─N knowledge_items
 knowledge_items N─N duplicate/contradiction candidates
+auth.users 1─N product_events (optional entity references use SET NULL)
 ```
 
 Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_item_sources`で正規化する。Learning Objectは単一の主文書・ページ・抜粋に加え、`source_chunk_ids`で複数根拠を保持する。
@@ -43,5 +44,7 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - `study_prescription_items`は処方時点のqueue種別・順番・見積り・reason code・due/overdue/importance/chapter snapshot・新規判定・session item・完了時刻を持つ。prescription内のLearning Objectと順番は一意、親削除時はcascade、Learning Object削除時もcascade、Knowledge Item削除はrestrictでprovenanceを守る。
 - `study_sessions.prescription_id`は処方開始sessionを任意で参照する。完了は`record_study_review`がsession itemを完了した後のtriggerだけが反映し、処方の表示・分析がFSRS scheduling列を直接更新しない。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
+- `product_events`は観測専用であり、`user_id` cascade、course/document/Knowledge Item/Learning Object/prescription/session/review-log/feedback参照の`SET NULL`、`(user_id,event_name,idempotency_key)`一意制約を持つ。本文や自由記述を入れず、event/version/source/route/properties allowlistだけを保存する。raw eventは180日後にservice-role限定の`purge_product_events`で削除できる。
+- review logのP6-06 snapshotはLearning Object type、approval/grounding、pre-reveal answer input、previous exposure、immediate relearning、test flagだけであり、Product Eventへユーザー回答を複製しない。TTFV/D1/D7/WVRRはreview logs/sessionsを正とする。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。

@@ -67,6 +67,7 @@ const reviewResultSchema = z.object({
   scheduledDays: z.number().int(), duplicate: z.boolean(),
 });
 const persistedReviewResultSchema = z.object({
+  id: z.uuid(),
   automatic_judgement: z.boolean(),
   next_due_at: z.string(),
   next_state: z.enum(["new", "learning", "review", "relearning"]),
@@ -166,6 +167,7 @@ export class SupabaseReviewRepository {
   }
 
   async submitReview(input: ReviewSubmission): Promise<{
+    reviewLogId: string;
     automaticJudgement: boolean;
     nextDueAt: string;
     nextState: string;
@@ -173,13 +175,14 @@ export class SupabaseReviewRepository {
   }> {
     const { data: persistedData, error: persistedError } = await this.supabase
       .from("review_logs")
-      .select("automatic_judgement, next_due_at, next_state, scheduled_days")
+      .select("id, automatic_judgement, next_due_at, next_state, scheduled_days")
       .eq("idempotency_key", input.idempotencyKey)
       .maybeSingle();
     if (persistedError) throw new Error(`回答の再送状態を確認できませんでした: ${persistedError.message}`);
     if (persistedData) {
       const persisted = parseOrThrow(persistedReviewResultSchema, persistedData, "保存済み回答");
       return {
+        reviewLogId: persisted.id,
         automaticJudgement: persisted.automatic_judgement,
         nextDueAt: persisted.next_due_at,
         nextState: persisted.next_state,
@@ -215,7 +218,7 @@ export class SupabaseReviewRepository {
     if (error) throw new Error(`回答結果を保存できませんでした: ${error.message}`);
     const result = reviewResultSchema.safeParse(data as unknown);
     if (!result.success) throw new Error("回答保存結果の形式が不正です");
-    return { automaticJudgement: automatic.correct, nextDueAt: result.data.nextDueAt, nextState: result.data.nextState, scheduledDays: result.data.scheduledDays };
+    return { reviewLogId: result.data.reviewLogId, automaticJudgement: automatic.correct, nextDueAt: result.data.nextDueAt, nextState: result.data.nextState, scheduledDays: result.data.scheduledDays };
   }
 
   async updateSessionStatus(sessionId: string, status: StudySessionStatus): Promise<StudySession> {

@@ -57,9 +57,13 @@ No embedding/vector store is introduced in Phase 3. Detection uses normalized te
 6. P6-03のquality feedbackは問題詳細、確認一覧、回答表示後からcaller-scoped APIへ送る。mutation RPCが所有権を確認し、Learning Object由来の分析metadataだけを保存する。feedbackはGrounding、FSRS、AI本文を自動変更しない。
 7. P6-04 daily prescriptionはcaller-scoped APIでprofile、review state/history、`approved && grounded` Learning Objectを読み、overdue→当日due→残余newを秒budget内で選ぶ。snapshotをowner-only RPCで保存し、処方限定sessionを既存の`create_study_session`で開始する。
 8. FSRS state/log/dueは`record_study_review`だけが更新する。そのRPCでsession itemが完了した時に、処方itemと親処方の完了をtriggerで同期する。P6-04はfuture FSRSを変更せず、7日forecastのnew分は近似であることをUIに明示する。
-9. P6-05 actionable dashboardとP6-06 privacy-safe product eventsは後続であり、P6-04の最小カードはそれらの完了を意味しない。
+9. P6-05 actionable dashboard is implemented. P6-06 records bounded first-party observations through `lib/product-events` and `/api/product-events`; it never becomes a second source of truth or a client-side Supabase write path.
 # P6-05 dashboard aggregation
 
 `SupabaseActionableDashboardRepository` is a server-only read model behind `/api/study/dashboard`. It authenticates before construction and makes compact owner-scoped reads for active courses, course profiles, Knowledge Items, Learning Object status/grounding/importance, review states, at most 500 recent logs, feedback counts, at most 12 sessions, and cached prescription indexes. The selected course alone loads the complete immutable P6-04 snapshot. The response is Zod-validated before reaching the client.
 
 The browser has a single dashboard fetch and invokes existing prescription/session endpoints for mutations. It does not receive service keys, user IDs as authorization parameters, raw PDF/source text, prompts, answers, or learner answers. Chapter study only filters the existing approved-grounded candidate set before the established FSRS queue and session RPC; it is not a second scheduler.
+
+## P6-06 product-event boundary
+
+Route Handlers and server persistence modules call the typed best-effort tracking helper only after a core action succeeds. Browser interactions use the same-origin Product Event Route Handler. The helper validates Zod input, invokes the owner-checking RPC, and turns tracking failures into content-free internal diagnostics; upload, generation, approval, prescription, review/FSRS, and feedback outcomes are never rolled back. `product_events` is a first-party observation store, while review logs/states, sessions, prescriptions, feedback, and grounding remain domain sources of truth. Activation Status and retention/WVRR are caller-scoped RPC-backed read APIs for P6-07 reuse; the service-only aggregate is not exposed to Client Components.

@@ -11,6 +11,8 @@ import {
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import { isSameOriginRequest } from "@/lib/http/security";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const actionSchema = z.object({
   objectIds: z.array(z.uuid()).min(1).max(100),
@@ -49,9 +51,13 @@ export async function PATCH(request: NextRequest) {
       .from("learning_objects")
       .update(update)
       .in("id", parsed.data.objectIds)
-      .select("id");
+      .select("id, type, grounding_status");
     if (error) throw new Error(`問題を更新できませんでした: ${error.message}`);
-    const updated = z.array(z.object({ id: z.uuid() })).safeParse(data as unknown);
+    const updated = z.array(z.object({
+      id: z.uuid(),
+      type: learningObjectTypeSchema,
+      grounding_status: z.string(),
+    })).safeParse(data as unknown);
     if (!updated.success) throw new Error("更新結果の形式が不正です");
     if (updated.data.length !== parsed.data.objectIds.length) {
       return NextResponse.json({ error: "一部の問題が見つからないか、操作権限がありません" }, { status: 404 });
@@ -62,6 +68,19 @@ export async function PATCH(request: NextRequest) {
       });
       if (groundingError) throw new Error(`問題の根拠を再検証できませんでした: ${groundingError.message}`);
     }));
+    for (const object of updated.data) {
+      await trackProductEventBestEffort(supabase, {
+        eventName: parsed.data.action === "approve" ? "learning_object_approved" : "learning_object_rejected",
+        eventVersion: PRODUCT_EVENT_VERSION,
+        source: "route_handler",
+        routeKey: "learning_object_list",
+        entityIds: { learningObjectId: object.id },
+        idempotencyKey: productEventIdempotencyKey(parsed.data.action === "approve" ? "learning_object_approved" : "learning_object_rejected", `${object.id}:${parsed.data.action}`),
+        properties: parsed.data.action === "approve"
+          ? { question_type: object.type, grounding_status: object.grounding_status }
+          : { question_type: object.type, reason_code: parsed.data.action },
+      });
+    }
     return NextResponse.json({ ok: true, updated: updated.data.length });
   } catch (error: unknown) {
     if (error instanceof AuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });
@@ -93,6 +112,15 @@ export async function PUT(request: NextRequest) {
       p_learning_object_id: data.id,
     });
     if (groundingError) throw new Error(`問題の根拠を再検証できませんでした: ${groundingError.message}`);
+    await trackProductEventBestEffort(supabase, {
+      eventName: "learning_object_edited",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "learning_object_detail",
+      entityIds: { learningObjectId: data.id },
+      idempotencyKey: productEventIdempotencyKey("learning_object_edited", `${data.id}:${new Date().toISOString().slice(0, 13)}`),
+      properties: { question_type: parsed.data.type },
+    });
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {
     if (error instanceof AuthenticationError) return NextResponse.json({ error: error.message }, { status: 401 });

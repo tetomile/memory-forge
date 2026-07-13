@@ -9,6 +9,8 @@ import {
   SupabasePdfProcessingRepository,
 } from "@/lib/supabase/pdf-processing-server";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_EVENT_VERSION, productEventErrorCategory, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const requestSchema = z.object({ documentId: z.uuid() });
 
@@ -39,6 +41,15 @@ export async function POST(request: NextRequest) {
       storage: new SupabasePdfObjectStorage(supabase),
       extractor: new UnpdfTextExtractor(),
     });
+    await trackProductEventBestEffort(supabase, {
+      eventName: result.status === "needs_review" ? "document_ocr_required" : "document_processing_completed",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "document_detail",
+      entityIds: { documentId: parsed.data.documentId },
+      idempotencyKey: productEventIdempotencyKey(result.status === "needs_review" ? "document_ocr_required" : "document_processing_completed", parsed.data.documentId),
+      properties: result.status === "needs_review" ? {} : { count: result.pageCount },
+    });
     return NextResponse.json(result);
   } catch (pipelineError: unknown) {
     const message = pipelineError instanceof Error
@@ -51,6 +62,15 @@ export async function POST(request: NextRequest) {
       documentId: parsed.data.documentId,
       step,
       errorName: pipelineError instanceof Error ? pipelineError.name : "UnknownError",
+    });
+    await trackProductEventBestEffort(supabase, {
+      eventName: "document_processing_failed",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "document_detail",
+      entityIds: { documentId: parsed.data.documentId },
+      idempotencyKey: productEventIdempotencyKey("document_processing_failed", `${parsed.data.documentId}:${step}`),
+      properties: { error_category: productEventErrorCategory(pipelineError) },
     });
     return NextResponse.json({ error: message }, { status: 422 });
   }

@@ -7,12 +7,11 @@
 The weekly count of unique user–learning-object review events that meet all of the following:
 
 - the learning object is `approved`
-- grounding quality is acceptable
-- at least 24 hours have elapsed since the prior exposure or initial learning
+- grounding quality is `grounded`
+- at least 24 hours have elapsed since the prior exposure
 - the answer was submitted before revealing the solution
-- the answer was automatically judged correct or manually confirmed correct
 - the final rating is Good or Easy
-- the event is not an immediate relearning step
+- the review log was successfully saved, is not test/seed data, and is not an immediate relearning step
 
 WVRR measures retrieval rather than content generation, rewards durable memory rather than session length, requires trustworthy objects, and is harder to inflate with duplicate cards.
 
@@ -22,18 +21,18 @@ Guardrails: median WVRR per Weekly Active Learner, percentage of WVRR with hints
 
 ### Activation
 
-A user activates when, within 24 hours of account creation, they create or configure a course, upload at least one PDF, complete processing, approve at least 10 learning objects, and complete a study session containing at least five recall attempts.
+A user activates when, within 24 hours of account creation, they configure a course or study profile, upload at least one PDF, complete PDF processing, have at least 10 `approved && grounded` Learning Objects, and complete at least five valid recall attempts. The source of truth is the domain tables; Product Events only record reached funnel milestones.
 
 ### Time to First Value
 
-Time from `pdf_upload_started` to the first completed recall attempt on an approved, grounded learning object.
+Seconds from `accountCreatedAt` to the first valid recall attempt. A valid attempt is an `approved && grounded` Learning Object with answer input before reveal, a saved review log, a linked study session, and no test/seed flag. Uploads, page views, and event delivery are not substitutes.
 
 Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 
 ## Retention
 
-- **D1 retention:** activated users with at least one recall attempt on the calendar day after activation.
-- **D7 retention:** activated users with at least one completed study session on days 6–8.
+- **D1 retention:** on the calendar day after account creation in the user profile timezone (fallback `Asia/Tokyo`), a valid recall or completed study session exists.
+- **D7 retention:** on day seven after account creation in that same timezone, a valid recall or completed study session exists.
 - **D30 retention:** activated users with at least one completed study session on days 27–33.
 - **Weekly Active Learner:** user with at least one completed session and at least five recall attempts during the week.
 
@@ -57,7 +56,7 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 
 | Metric | Formula / grouping |
 |---|---|
-| Quality feedback submitted | feedback rows created（P6-06では`quality_feedback_submitted` eventへ接続予定） |
+| Quality feedback submitted | feedback rows created（`quality_feedback_submitted` is an observation, not the source of truth） |
 | Wrong-question report rate | `wrong` feedback / studied or reviewed objects |
 | Weak-evidence report rate | `weak_evidence` feedback / studied or reviewed objects |
 | Duplicate report rate | `duplicate` feedback / generated or reviewed objects |
@@ -92,31 +91,11 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 - average tokens per generation stage
 - regeneration rate
 
-## Required product events
+## P6-06 Product Event taxonomy (implemented)
 
-- account_created
-- onboarding_completed
-- course_created
-- pdf_upload_started
-- pdf_processing_completed
-- pdf_processing_failed
-- knowledge_generation_completed
-- learning_objects_generated
-- learning_object_approved
-- learning_object_edited
-- learning_object_rejected
-- source_context_opened
-- first_study_started
-- recall_answer_submitted
-- rating_submitted
-- first_study_completed
-- review_session_completed
-- quality_feedback_submitted
-- study_prescription_viewed
-- study_prescription_started
-- study_prescription_completed
+First-party observations use typed `event_name`, integer `event_version`, typed source/route keys, owner-checked entity columns, deterministic idempotency, and an event-specific properties allowlist. Current names are: `dashboard_viewed`, `dashboard_course_selected`, `quality_review_opened`, `recent_session_opened`, `course_created`, `study_profile_created`, `study_profile_updated`, `document_upload_started`, `document_upload_completed`, `document_processing_completed`, `document_processing_failed`, `document_ocr_required`, `learning_objects_generated`, `learning_object_approved`, `learning_object_edited`, `learning_object_rejected`, `grounding_recheck_requested`, `grounding_recheck_completed`, `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, `study_prescription_completed`, `study_session_started`, `study_session_resumed`, `study_session_completed`, `recall_attempt_completed`, `quality_feedback_submitted`, `quality_feedback_removed`, `activation_milestone_reached`, and `user_activated`.
 
-Never include raw PDF text, full answers, patient information, or secrets in analytics events. These events are a Phase 6 plan, not current telemetry.
+Properties are shallow primitives and are rejected unless allowed for that event. Allowed classifications are counts/durations, estimated or actual minutes, completion rate, question/grounding/plan/exam/queue/feedback type, reason/error category, algorithm/profile/prompt/provider/model identifiers, and activation milestone. Raw PDF text, filenames/paths/URLs, source excerpts, prompts, answers, user answers, comments, goals, email/name, credentials, IP/user-agent/fingerprint/cookie data, and arbitrary JSON are rejected.
 
 ## P6-04 prescription snapshots (implemented, not Product Events)
 
@@ -134,7 +113,7 @@ Never include raw PDF text, full answers, patient information, or secrets in ana
 | Seven-day load | `seven_day_forecast`の既存dueと近似new負荷 |
 | Profile result comparison | profile version、exam type、daily minutesを処方snapshotと安全にjoin |
 
-P6-06では`study_prescription_viewed`、`study_prescription_started`、`study_prescription_completed`をprivacy-safe eventへ接続する。現在のP6-04はview eventを保存せず、処方画面はP6-05の本格dashboardを代替しない。
-## P6-05 dashboard boundary (implemented, no telemetry)
+P6-06 connects `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, and `study_prescription_completed` as privacy-safe observations. Prescription tables remain authoritative.
+## P6-05 dashboard boundary (implemented with P6-06 observations)
 
-The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. It stores no view/click event and copies no raw learning content. P6-06 may add the privacy-safe events `dashboard_viewed`, `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, `dashboard_course_selected`, `quality_review_opened`, and `recent_session_opened`; P6-05 deliberately does not call an event API.
+The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. P6-06 adds bounded view/click observations through an authenticated Route Handler, but copies no raw learning content.

@@ -9,6 +9,8 @@ import type {
 import { courseUploadSchema } from "@/features/pdf/upload";
 import type { PdfProcessingResult } from "@/features/pdf/pipeline";
 import type { ProcessingJobSnapshot } from "@/features/pdf/types";
+import { productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
 
 const PDF_BUCKET = "source-pdfs";
 
@@ -59,6 +61,14 @@ export function createPdfUploadGateway(supabase: SupabaseClient): PdfUploadGatew
         status: "active",
       });
       if (error) throw new Error(`教材を作成できませんでした: ${error.message}`);
+      trackClientProductEventBestEffort({
+        eventName: "course_created",
+        eventVersion: 1,
+        routeKey: "upload",
+        entityIds: { courseId: input.id },
+        idempotencyKey: productEventIdempotencyKey("course_created", input.id),
+        properties: {},
+      });
     },
 
     async deleteCourse(courseId) {

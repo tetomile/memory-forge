@@ -8,6 +8,8 @@ import {
 } from "@/features/feedback/schema";
 import { isSameOriginRequest } from "@/lib/http/security";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackProductEventBestEffort } from "@/lib/product-events/server";
 
 const objectIdSchema = z.object({ objectId: z.uuid() });
 const toggleRequestSchema = z.object({
@@ -68,9 +70,29 @@ export async function POST(request: NextRequest) {
     if (error) throw new Error(`フィードバックを保存できませんでした: ${error.message}`);
     const result = toggleResponseSchema.safeParse(data as unknown);
     if (!result.success) throw new Error("フィードバック保存結果の形式が不正です");
-    if (!result.data.active) return NextResponse.json({ active: false, feedbackId: result.data.feedbackId });
+    if (!result.data.active) {
+      await trackProductEventBestEffort(supabase, {
+        eventName: "quality_feedback_removed",
+        eventVersion: PRODUCT_EVENT_VERSION,
+        source: "route_handler",
+        routeKey: "quality_review",
+        entityIds: { learningObjectId: parsed.data.objectId },
+        idempotencyKey: productEventIdempotencyKey("quality_feedback_removed", `${parsed.data.objectId}:${parsed.data.feedbackType}`),
+        properties: { feedback_type: parsed.data.feedbackType },
+      });
+      return NextResponse.json({ active: false, feedbackId: result.data.feedbackId });
+    }
     const feedback = databaseFeedbackRowSchema.safeParse(result.data.feedback);
     if (!feedback.success) throw new Error("保存済みフィードバックの形式が不正です");
+    await trackProductEventBestEffort(supabase, {
+      eventName: "quality_feedback_submitted",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "quality_review",
+      entityIds: { learningObjectId: feedback.data.learning_object_id, feedbackId: feedback.data.id, courseId: feedback.data.course_id },
+      idempotencyKey: productEventIdempotencyKey("quality_feedback_submitted", feedback.data.id),
+      properties: { feedback_type: feedback.data.feedback_type, question_type: feedback.data.learning_object_type, grounding_status: feedback.data.grounding_status },
+    });
     return NextResponse.json({ active: true, feedback: mapFeedback(feedback.data) });
   } catch (error: unknown) {
     return errorResponse(error);
@@ -102,9 +124,26 @@ export async function DELETE(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "フィードバックIDが不正です" }, { status: 400 });
   try {
     const supabase = await authenticatedClient();
+    const { data: beforeDelete, error: beforeDeleteError } = await supabase
+      .from("learning_object_feedback")
+      .select("learning_object_id, feedback_type")
+      .eq("id", parsed.data.feedbackId)
+      .maybeSingle();
+    if (beforeDeleteError) throw new Error(`フィードバックを確認できませんでした: ${beforeDeleteError.message}`);
+    const metadata = z.object({ learning_object_id: z.uuid(), feedback_type: learningObjectFeedbackTypeSchema }).safeParse(beforeDelete as unknown);
+    if (!metadata.success) throw new NotFoundError("フィードバックが見つかりません");
     const { data, error } = await supabase.rpc("delete_learning_object_feedback", { p_feedback_id: parsed.data.feedbackId });
     if (error) throw new Error(`フィードバックを削除できませんでした: ${error.message}`);
     if (!z.uuid().safeParse(data).success) throw new Error("削除結果の形式が不正です");
+    await trackProductEventBestEffort(supabase, {
+      eventName: "quality_feedback_removed",
+      eventVersion: PRODUCT_EVENT_VERSION,
+      source: "route_handler",
+      routeKey: "quality_review",
+      entityIds: { learningObjectId: metadata.data.learning_object_id },
+      idempotencyKey: productEventIdempotencyKey("quality_feedback_removed", parsed.data.feedbackId),
+      properties: { feedback_type: metadata.data.feedback_type },
+    });
     return NextResponse.json({ ok: true });
   } catch (error: unknown) {
     return errorResponse(error);
