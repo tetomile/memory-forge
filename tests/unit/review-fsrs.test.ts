@@ -26,6 +26,23 @@ describe("FSRS adapter", () => {
     expect(scheduled.retrievability).toBeLessThanOrEqual(1);
   });
 
+  it("updates a review card for each learner rating without fixed intervals", () => {
+    for (const rating of ["again", "hard", "good", "easy"] as const) {
+      const state = existingReviewState();
+      const scheduled = scheduleReview(state, rating, reviewedAt);
+      const persisted = toPersistedCard(scheduled.card);
+
+      expect(new Date(persisted.dueAt).getTime()).toBeGreaterThan(reviewedAt.getTime());
+      expect(persisted.dueAt).not.toBe(state.dueAt);
+      expect(persisted.stability).toBeGreaterThan(0);
+      expect(persisted.difficulty).toBeGreaterThan(0);
+      expect(persisted.lastReviewedAt).toBe(reviewedAt.toISOString());
+      expect(persisted.reps).toBe(state.reps + 1);
+      expect(persisted.lapses).toBe(state.lapses + (rating === "again" ? 1 : 0));
+      expect(persisted.scheduledDays).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it("round-trips an existing state and lets FSRS update due, lapses, and relearning", () => {
     const state = existingReviewState();
     const card = cardFromReviewState(state);

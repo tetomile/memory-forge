@@ -70,6 +70,48 @@ describe("review session pipeline integration", () => {
     expect(service.sessions.get(session.id)).toMatchObject({ completedItems: 1, cardsReviewed: 1, cardsForgotten: 1 });
   });
 
+  it("persists independent review results for Again, Hard, Good, and Easy", () => {
+    const service = new MemoryStudyService();
+    const ratings = ["again", "hard", "good", "easy"] as const;
+
+    for (const [index, rating] of ratings.entries()) {
+      const object = learningObject(`20000000-0000-4000-8000-00000000010${index}`, "カルシウム製剤", "essential");
+      const original = reviewState(userA, object.id, "2026-07-11T03:00:00.000Z");
+      service.addObject(userA, object, original);
+      const session = service.createSession(userA, "review", now);
+      const item = session.items.find((candidate) => candidate.learningObjectId === object.id);
+      if (!item) throw new Error("session item missing");
+
+      const result = service.review({
+        userId: userA,
+        sessionId: session.id,
+        itemId: item.id,
+        rating,
+        userAnswer: "カルシウム製剤",
+        responseTimeMs: 10_000 + index,
+        idempotencyKey: `30000000-0000-4000-8000-00000000010${index}`,
+        reviewedAt: now,
+      });
+      const state = service.states.get(`${userA}:${object.id}`);
+      const log = service.logs.find((entry) => entry.learningObjectId === object.id);
+
+      expect(result.nextDueAt).not.toBe(original.dueAt);
+      expect(state).toMatchObject({ reviewCount: original.reviewCount + 1, reps: original.reps + 1 });
+      expect(state?.stability).toBeGreaterThan(0);
+      expect(state?.difficulty).toBeGreaterThan(0);
+      expect(state?.lapses).toBe(original.lapses + (rating === "again" ? 1 : 0));
+      expect(log).toMatchObject({
+        rating,
+        previousState: original.fsrsState,
+        previousDueAt: original.dueAt,
+        nextDueAt: result.nextDueAt,
+        responseTimeMs: 10_000 + index,
+      });
+    }
+
+    expect(service.logs).toHaveLength(4);
+  });
+
   it("rejects access to another user's objects and sessions", () => {
     const service = new MemoryStudyService();
     const object = learningObject("20000000-0000-4000-8000-000000000021", "カルシウム製剤", "essential");
@@ -108,9 +150,11 @@ type MemoryLog = {
   rating: ReviewRating;
   automaticJudgement: boolean;
   previousState: StoredReviewState["fsrsState"];
+  previousDueAt: string;
   nextState: StoredReviewState["fsrsState"];
   nextDueAt: string;
   scheduledDays: number;
+  responseTimeMs: number;
 };
 
 class MemoryStudyService {
@@ -172,7 +216,8 @@ class MemoryStudyService {
     const log: MemoryLog = {
       userId: input.userId, idempotencyKey: input.idempotencyKey, learningObjectId: owned.object.id,
       rating: input.rating, automaticJudgement: automatic.correct, previousState: previous?.fsrsState ?? "new",
-      nextState: card.fsrsState, nextDueAt: card.dueAt, scheduledDays: card.scheduledDays,
+      previousDueAt: previous?.dueAt ?? input.reviewedAt.toISOString(), nextState: card.fsrsState,
+      nextDueAt: card.dueAt, scheduledDays: card.scheduledDays, responseTimeMs: input.responseTimeMs,
     };
     this.logs.push(log);
     item.completed = true;
