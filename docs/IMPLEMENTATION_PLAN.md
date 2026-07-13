@@ -47,11 +47,30 @@ Deprecated: [ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.
 
 ## Phase 5 Completion — Memory loop reliability
 
-ローカル実装・品質ゲートは完了済み（`c78f237`、typecheck/lint/test/build、84 tests）。残るexit gateは、fresh Supabase migration、実環境のcross-tenant RLS/RPC test、代表PDF 3件のupload → approve → study → schedule手動確認である。Phase 6のschema変更はこの確認を代替しない。
+P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本のPhase 0–5 Migration、2ユーザーRLS/RPC/Storage、代表PDF A/B/C、FSRSの4 Ratingを実測した。詳細と未検証のproduction Supabase項目は[PHASE5_VERIFICATION.md](PHASE5_VERIFICATION.md)を正とする。Phase 6のschema変更はこの確認を代替しない。
 
 ## Phase 6 P0 — Trust and daily action closed-beta core
 
-今後の正は[ROADMAP_V2.md](ROADMAP_V2.md)と[PHASE6_SPEC.md](PHASE6_SPEC.md)。実装順はP6-00 Phase 5品質確認、P6-01 course study profile、P6-02 grounding quality v1、P6-03 quality feedback、P6-04 daily learning prescription、P6-05 actionable dashboard、P6-06 privacy-safe product events、P6-07 minimal onboarding/sample courseとする。現時点でPhase 6機能は未実装。
+今後の正は[ROADMAP_V2.md](ROADMAP_V2.md)と[PHASE6_SPEC.md](PHASE6_SPEC.md)。実装順はP6-00 Phase 5品質確認、P6-01 course study profile、P6-02 grounding quality v1、P6-03 quality feedback、P6-04 daily learning prescription、P6-05 actionable dashboard、P6-06 privacy-safe product events、P6-07 minimal onboarding/sample courseとする。
+
+### P6-01 — Course study profile（実装完了）
+
+**Goal:** 医学生が教材ごとに試験、習熟度、試験日、利用可能時間を指定し、後続のdaily prescriptionが安全に参照できる状態にする。
+
+**User stories:**
+
+1. 学習者は、教材を選び、学習モード、試験種別、習熟度、試験日、1日の学習時間を3ステップで保存できる。
+2. 学習者は、任意の目標と生成preferenceを設定画面で後から編集できる。
+3. 学習者は、自分の教材プロファイルだけを読取・更新・削除できる。
+
+**2026-07-13で完了したチケット内作業:**
+
+- `course_study_profiles`（教材ごとに一意、version、onboarding completion、enum/check/index）と、既存courseからの未完了backfillを新規Migrationで追加。
+- owner/course整合trigger、RLS 4 policy、`authenticated` table privilegeを追加。サービスロールとmutation RPCは使わない。
+- Zod validation、プロフィール読取/更新API、3ステップonboarding、設定編集画面、P6-04へ渡すcontent-free planning adapterを追加。
+- validation/date boundary/Migration manifestのUnit Test、lifecycle Integration Test、fresh reset、local 2-user cross-user read/update/delete/owner-forgery RLS実測を追加・実行。
+
+**P6-04後続統合ゲート:** `daily_study_minutes`、`exam_date`、`exam_type`を実際のdaily prescription queueへ使用する確認はP6-04の完了条件とする。P6-04完了まではprofile値は保存されても日次キューへ反映されない。
 
 ## Phase 6 P1 — Medical generation quality
 

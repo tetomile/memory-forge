@@ -65,6 +65,18 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] `typecheck`, `lint`, `test`, `build`がNode 24.14.0ですべて成功する。
 - [ ] 実Supabase projectで2ユーザーのreview RLS/RPC integration testを行う（資格情報未提供）。
 
-## Phase 6 — planned, not implemented
+## Phase 6 — P6-00 / P6-01 complete
 
-Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)を正とする。course study profile、grounding-quality v1、quality feedback、daily prescription、product events、beta onboardingはいずれも未実装であり、Phase 5の実Supabase migration/RLS検証を完了してから受入基準を追加する。
+Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)を正とする。P6-00のlocal Supabase検証は[PHASE5_VERIFICATION.md](PHASE5_VERIFICATION.md)に記録済み。
+
+### P6-01 — Course study profile
+
+- [x] 教材単位のversioned profileに、learning mode、指定6種のexam type、learner level、exam date、daily minutes、goal、generation preferenceを保存する。
+- [x] Zodで入力、分数の5〜720境界、ユーザーtimezone基準の試験日境界を検証する。
+- [x] owner-only RLS、course owner整合trigger、authenticated table privilegeを新規Migrationで適用する。
+- [x] 3ステップonboardingと後編集設定画面で、onboarding completionを追跡する。
+- [x] fresh Migration resetとlocal 2-user cross-tenant read/update/delete/owner-forgery検証を実施する。
+- [x] Unit Testとin-memory lifecycle Integration Testを追加する。
+- [ ] P6-04のdaily prescriptionがprofileの`daily_study_minutes`とexam contextを実際のqueueへ使用する。これはP6-04の後続統合完了ゲートである。
+
+P6-02以降のgrounding quality、feedback、daily prescription、product events、beta onboardingは未実装である。

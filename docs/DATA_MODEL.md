@@ -5,6 +5,7 @@
 ```text
 auth.users 1─1 profiles
 auth.users 1─N courses 1─N documents 1─N document_chunks
+                  └─0..1 course_study_profiles
                   └─N knowledge_items ─N learning_objects
 auth.users 1─N review_states / review_logs / study_sessions
 study_sessions 1─N study_session_items ─1 learning_objects
@@ -31,6 +32,7 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - `review_states`は`(user_id, learning_object_id)`で一意。FSRSが必要とするstate、difficulty、stability、retrievability、due、last review、scheduled/elapsed days、learning steps、reps、lapsesとlibrary versionを欠損させない。
 - review logは監査可能な追記型。自動判定、ユーザー修正、前後state、前後due、session、idempotency keyを別列に保存し、過去値を書き換えない。
 - `study_session_items`はsession内の順序と完了logを保持し、同じLearning Objectを同一sessionへ重複登録しない。state/log/session/itemの書込みは所有権を検証するRPC transactionに限定する。
+- `course_study_profiles`はcourseごとに一意で、course ownerと同じ`user_id`、更新ごとの`profile_version`、onboarding completionを持つ。profileの試験日・利用可能時間・試験contextはP6-04のplanning inputであり、FSRS stateを変更しない。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。

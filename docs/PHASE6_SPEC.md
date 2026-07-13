@@ -37,6 +37,16 @@ Exam types: `cbt`, `japanese_national_exam`, `in_school_exam`, `usmle`, `general
 **Done when:** profile is used by daily prescription and onboarding completion is tracked.
 **Size:** M
 
+#### Implementation record — 2026-07-13
+
+- `course_study_profiles`を教材ごとに一意なversioned recordとして追加した。`learning_mode`、指定された6種類の`exam_type`、`learner_level`、`exam_date`、`daily_study_minutes`、`goal`、`generation_preference`、`onboarding_completed_at`を保持する。
+- 既存courseは未完了profileへ安全にbackfillする。owner/course不整合をtriggerで拒否し、RLSと`authenticated` table privilegeで本人だけにread/insert/update/deleteを許可する。
+- `/api/study-profiles`はユーザーJWTのcaller-scoped Supabase clientだけを使い、Zodとユーザーtimezone基準の試験日境界を検証する。サービスロールと特権mutation RPCは使用しない。
+- `/onboarding`の3ステップUIと`/settings`の後編集UIを実装した。目標と生成preferenceは初期onboardingで要求しない。
+- Unit Test、in-memory lifecycle Integration Test、fresh local Migration reset、local 2-user cross-tenant RLS（read/update/delete/owner forgery）を実行した。`profile_version`は更新ごとに増分する。
+
+**P6-01 status: implemented.** `onboarding_completed_at`は追跡済みである。P6-04が`toDailyPrescriptionProfile`のplanning inputを実際のqueue/処方へ使う統合確認は、P6-04の後続完了ゲートとする。P6-04完了までは、保存済みprofile値は日次キューへ反映されない。
+
 ---
 
 ### P6-02 Grounding-quality v1

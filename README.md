@@ -22,7 +22,7 @@ PDFの知識を、出典付きの想起課題と個人最適化された間隔�
 - PostgreSQL初期スキーマ、全ユーザー所有テーブルのRLS、非公開Storageポリシー
 - Zod、Vitest、ESLint、TypeScript strictの基盤
 
-OCRそのものは実装せず、必要なPDFを`needs_review`として停止します。Phase 6以降の詳細分析、実Supabaseでのcross-user RLS/E2E検証、運用整備は未実装です。
+OCRそのものは実装せず、必要なPDFを`needs_review`として停止します。P6-01の教材別学習プロファイルは実装中で、grounding quality、daily prescription、分析、運用整備は未実装です。Phase 5のlocal Supabase cross-user RLS/E2E検証は[PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)に記録しています。
 
 ## 技術構成
 

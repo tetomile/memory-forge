@@ -24,6 +24,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const navItems = [
   { href: "/dashboard", label: "今日の学習", icon: LayoutDashboard },
+  { href: "/onboarding", label: "学習プロファイル", icon: Settings },
   { href: "/upload", label: "PDFを追加", icon: FileUp },
   { href: "/materials", label: "教材", icon: BookOpenText },
   { href: "/knowledge", label: "知識項目", icon: Network },

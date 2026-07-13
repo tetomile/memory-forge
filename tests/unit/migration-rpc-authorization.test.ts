@@ -28,6 +28,8 @@ describe("migration and RPC authorization manifest", () => {
       "20260711160000_phase3_knowledge_pipeline.sql",
       "20260712120000_phase4_learning_objects.sql",
       "20260712150000_phase5_fsrs_review.sql",
+      "20260713110000_phase6_course_study_profiles.sql",
+      "20260713120000_phase6_course_study_profile_grants.sql",
     ]);
   });
 
@@ -85,5 +87,24 @@ describe("migration and RPC authorization manifest", () => {
     expect(reviewRepository).toContain('.eq("status", "approved")');
     expect(phase5).toContain("where lo.id = any(p_learning_object_ids)");
     expect(phase5).toContain("and lo.status = 'approved'");
+  });
+
+  it("keeps P6-01 course study profiles owner-scoped and versioned without a privileged mutation RPC", () => {
+    const phase6 = migration("20260713110000_phase6_course_study_profiles.sql");
+
+    expect(phase6).toContain("create table public.course_study_profiles");
+    expect(phase6).toContain("profile_version integer not null default 1");
+    expect(phase6).toContain("onboarding_completed_at timestamptz");
+    expect(phase6).toContain("course_study_profiles_validate_owner");
+    expect(phase6).toContain("Course study profile must belong to the course owner");
+    expect(phase6).toContain("alter table public.course_study_profiles enable row level security");
+    expect(phase6).toContain("create policy course_study_profiles_select_own");
+    expect(phase6).toContain("create policy course_study_profiles_insert_own");
+    expect(phase6).toContain("create policy course_study_profiles_update_own");
+    expect(phase6).toContain("create policy course_study_profiles_delete_own");
+    expect(phase6).toContain("user_id = (select auth.uid()) and public.owns_course(course_id)");
+    expect(phase6).toContain("revoke all on function public.validate_course_study_profile_owner() from public");
+    expect(migration("20260713120000_phase6_course_study_profile_grants.sql"))
+      .toContain("grant select, insert, update, delete on table public.course_study_profiles to authenticated");
   });
 });

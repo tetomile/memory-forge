@@ -52,9 +52,17 @@
 
 - 実Supabaseの異なる2ユーザーでreview state/log/session/itemとRPCへのcross-tenant操作拒否を確認する。
 
+## Controls implemented in Phase 6 P6-01
+
+- `course_study_profiles`はcourseとuserの組合せをtriggerでも照合し、course/user IDの更新を禁止する。profileはcourseごとに一意で、course削除時にcascadeする。
+- select/insert/update/deleteは`auth.uid()`と`owns_course(course_id)`の両方を必須にする。RLS policyだけに依存せず、`authenticated`へ必要最小限のtable privilegeを明示的に付与する。
+- profile read/update APIはcaller-scoped user JWTのみを使用する。サービスロール、client公開のsecret、security-definer mutation RPCは追加しない。
+- Zodは試験種別、習熟度、生成preference、5〜720分、目標長、ユーザーtimezoneでの過去試験日を拒否する。goalやPDF本文をログへ出さない。
+- fresh local Supabaseで2ユーザーを作り、双方向のcross-user select/update/deleteとowner偽装insertが拒否されることを実測した。
+
 ## Phase 6 planning constraints
 
-Phase 6で予定するcourse profile、grounding status、quality feedback、prescription、product eventは未実装である。実装時は新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
+P6-01のcourse profileは実装済みである。P6-04でprofile値をdaily prescriptionへ実消費する統合確認を行うまでは、profileは日次キューを変更しない。grounding status、quality feedback、prescription、product eventは未実装。以降の新規tableでは新しいmigration、所有者限定RLS、Zod validation、削除方針、cross-tenant testを必須とする。product eventにはraw PDF本文、全文回答、患者情報、API keyを保存しない。詳細は[PHASE6_SPEC.md](PHASE6_SPEC.md)と[METRICS.md](METRICS.md)を参照する。
 
 ## Threats
 
