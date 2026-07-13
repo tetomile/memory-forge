@@ -117,3 +117,21 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 - study_prescription_completed
 
 Never include raw PDF text, full answers, patient information, or secrets in analytics events. These events are a Phase 6 plan, not current telemetry.
+
+## P6-04 prescription snapshots (implemented, not Product Events)
+
+`study_prescriptions`と`study_prescription_items`だけで、P6-06のevent基盤を追加せずに次を安全に集計できる。snapshotにはPDF本文、根拠抜粋全文、問題・回答、学習者回答を複製しない。
+
+| Metric | Source / formula |
+|---|---|
+| Prescription generation count | `study_prescriptions` count |
+| Start rate | `started_at is not null` / generated prescriptions |
+| Completion rate | `completed_at is not null` / started prescriptions |
+| Status completion rate | `plan_status`ごとのcompleted / started |
+| Estimated vs actual error | `study_sessions.actual_minutes - estimated_minutes`、`prescription_id`でjoin |
+| Due/new completion rate | itemのqueue type別`completed_at`率 |
+| Deferred due | `deferred_due_count`の分布と後日処方のcarryover reason |
+| Seven-day load | `seven_day_forecast`の既存dueと近似new負荷 |
+| Profile result comparison | profile version、exam type、daily minutesを処方snapshotと安全にjoin |
+
+P6-06では`study_prescription_viewed`、`study_prescription_started`、`study_prescription_completed`をprivacy-safe eventへ接続する。現在のP6-04はview eventを保存せず、処方画面はP6-05の本格dashboardを代替しない。

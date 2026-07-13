@@ -140,6 +140,19 @@ Outputs: due count, overdue count, new count, estimated minutes, priority topics
 **Done when:** a user can start a session from the prescription and complete it without exceeding the estimate by more than a defined tolerance in median beta usage.
 **Size:** L
 
+#### Implementation record — 2026-07-13
+
+- `study_prescriptions`と`study_prescription_items`を追加し、ユーザー・course・ユーザーtimezoneの日付・profile version・algorithm version・入力fingerprintで同一スナップショットを再利用する。profile、review state/history、Learning Objectが変わればfingerprintが変わり、新しい処方を保存する。開始・完了時刻、見積り/実績比較、deferred数、7日forecast、chapter/topicを保存する。
+- `daily_study_minutes`を秒単位budgetに変換する。問題ごとの見積りはobject平均回答時間、同typeのユーザー平均、ユーザー全体平均、形式別の安全な既定値の順に求め、確認・解説・Ratingを含める。期限超過→当日due→残余時間の新規の順で、budgetを超えるdueは削除せず`deferred_due_count`として表示する。
+- course profileの`learning_mode`、`exam_type`、`learner_level`、`exam_date`、`daily_study_minutes`、`goal`、`generation_preference`、ユーザーtimezoneを入力として使用する。exam typeは既存categoryへの重みだけに使い、PDF外の医学知識や新taxonomyを推測しない。exam日、重要未学習数、review負荷、見積り時間から`on_track`、`at_risk`、`overloaded`、`no_exam_date`、`completed`を決定する。
+- `save_study_prescription`、`start_study_prescription`、`delete_study_prescription`は`auth.uid()`、active course、current profile version、`approved && grounded` Learning Objectを再確認する固定`search_path`のRPCである。直接table mutationは拒否し、owner-only RLSに加えてauthenticatedにはselectだけを付与する。
+- 処方から既存の`create_study_session`を呼び、`study_sessions.prescription_id`とsession itemを対応付ける。処方itemは回答だけで完了にせず、既存の`record_study_review`がsession itemを完了した時だけtriggerで同期する。FSRSのstate/difficulty/stability/retrievability/dueはP6-04が変更しない。
+- DashboardにはP6-05ではない最小カードを追加した。今日の時間、due/new/overdue、試験日、status、選定理由、優先テーマ、近似であることを明示した7日forecast、過負荷の穏やかな選択肢、開始・再計算を表示する。
+- Unit/Integration/Migration test、fresh local reset、実ユーザー2名のRLS/RPC/forgery/session completion検証を追加した。再現は`npx supabase db reset --local`後に`npm run verify:p6-04:local`で行う。P6-05以降、特に本格dashboardとProduct Eventは未実装である。
+- ブラウザE2E runnerは既存でないため今回追加していない。手動確認は、ログイン→active course選択→`/dashboard`で処方カード表示→理由/forecast確認→「この処方で学習を開始」→`/review`で回答とRating→dashboard再読込で完了数を確認、の順で行う。認可・snapshot・session completionの主要境界は`verify:p6-04:local`が実Supabaseで自動検証する。
+
+**P6-04 status: implemented.** P6-01の後続統合ゲート（profileのdaily minutes、exam context、timezoneの実利用）は完了した。Phase 6 P0全体の完了ではない。
+
 ---
 
 ### P6-05 Actionable dashboard

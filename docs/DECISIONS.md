@@ -101,3 +101,9 @@ Grounding Quality v1はAI confidenceや意味類似だけで安全と判断し�
 P6-03では同一ユーザー・同一Learning Object・同一feedback typeを一意にし、再タップはtoggle解除とする。異なるtypeは同時に保持でき、任意コメントは更新可能にする。feedback metadataは所有者検証済みRPCがLearning Objectから導出し、PDF本文、根拠抜粋、問題/回答、学習者回答を複製しない。
 
 `wrong`、`weak_evidence`、`ambiguous`、`duplicate`はGrounding Qualityとの相関分析に利用できるが、1件の報告でgrounding status、問題本文、ユーザー編集、FSRS、学習キューを自動変更しない。private教材では将来、本人に次回学習から除外する確認付きoptionを提示できる。共有教材を導入する場合は複数報告と管理者確認を必須にし、wrong/source mismatchは再検証を促す候補とする。自動隔離thresholdはβデータ取得後まで決めない。P6-06 Product Eventと統合するまで、feedback table自体を大規模event基盤へ置き換えない。
+
+## D-026 — Daily prescription selects work; ratings alone schedule FSRS
+
+P6-04はprofile、exam日、importance、chapter coverage、過去のAgain/lapse/回答時間、既存dueを使って、今日の順番・新規導入量・過負荷表示を決める。`difficulty`、`stability`、`retrievability`、`due_at`を処方が直接変えることはない。処方itemの完了は既存`record_study_review`がsession itemを完了した後だけ同期する。
+
+処方は入力fingerprintを保存して同じ日・同じprofile/object/review状態のsnapshotを再利用する。profile versionまたは入力値が変われば新規snapshotを作る。7日forecastの新規分は確定日程ではなく、既存dueと安全な見積りによる近似として表示する。P6-05は表示を拡張してもこの所有権・FSRS境界を変更しない。

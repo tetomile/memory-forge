@@ -32,6 +32,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713120000_phase6_course_study_profile_grants.sql",
       "20260713150000_phase6_grounding_quality.sql",
       "20260713160000_phase6_learning_object_feedback.sql",
+      "20260713170000_phase6_daily_prescriptions.sql",
     ]);
   });
 
@@ -144,5 +145,27 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("create or replace function public.delete_learning_object_feedback");
     expect(phase6).toContain("grant execute on function public.toggle_learning_object_feedback");
     expect(phase6).not.toContain("grant execute on function public.toggle_learning_object_feedback(uuid, public.learning_object_feedback_type, text, public.learning_object_feedback_source_context, uuid, uuid) to anon");
+  });
+
+  it("keeps P6-04 prescriptions owner-scoped, cached by input, and linked to rated study sessions", () => {
+    const phase6 = migration("20260713170000_phase6_daily_prescriptions.sql");
+
+    expect(phase6).toContain("create table public.study_prescriptions");
+    expect(phase6).toContain("create table public.study_prescription_items");
+    expect(phase6).toContain("unique (user_id, course_id, prescription_date, timezone, profile_version, algorithm_version, input_fingerprint)");
+    expect(phase6).toContain("alter table public.study_prescriptions enable row level security");
+    expect(phase6).toContain("create policy study_prescriptions_select_own");
+    expect(phase6).toContain("create policy study_prescription_items_select_own");
+    expect(phase6).toContain("revoke all on table public.study_prescriptions from anon, authenticated");
+    expect(phase6).toContain("create or replace function public.save_study_prescription");
+    expect(phase6).toContain("v_user_id uuid := auth.uid()");
+    expect(phase6).toContain("Study profile has changed; regenerate the prescription");
+    expect(phase6).toContain("Learning Object is unavailable for prescription");
+    expect(phase6).toContain("create or replace function public.start_study_prescription");
+    expect(phase6).toContain("and lo.grounding_status = 'grounded'");
+    expect(phase6).toContain("create or replace function public.sync_study_prescription_item_completion");
+    expect(phase6).toContain("after update of completed_at on public.study_session_items");
+    expect(phase6).toContain("revoke all on function public.sync_study_prescription_item_completion() from public");
+    expect(phase6).not.toContain("grant execute on function public.save_study_prescription(uuid, date, text, integer, text, text, public.daily_prescription_plan_status, date, integer, integer, integer, integer, integer, integer, integer, integer, integer, jsonb, jsonb, jsonb) to anon");
   });
 });

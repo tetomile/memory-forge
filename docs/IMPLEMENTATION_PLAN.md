@@ -70,7 +70,7 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 - Zod validation、プロフィール読取/更新API、3ステップonboarding、設定編集画面、P6-04へ渡すcontent-free planning adapterを追加。
 - validation/date boundary/Migration manifestのUnit Test、lifecycle Integration Test、fresh reset、local 2-user cross-user read/update/delete/owner-forgery RLS実測を追加・実行。
 
-**P6-04後続統合ゲート:** `daily_study_minutes`、`exam_date`、`exam_type`を実際のdaily prescription queueへ使用する確認はP6-04の完了条件とする。P6-04完了まではprofile値は保存されても日次キューへ反映されない。
+**P6-04後続統合ゲート: 完了。** `daily_study_minutes`を秒budget、`exam_date`を必要新規数/plan status、`exam_type`を既存category重み、timezoneを処方日境界へ実使用した。profile versionの変更は処方snapshotを再生成する。
 
 ### P6-02 — Grounding Quality v1（実装完了）
 
@@ -96,7 +96,20 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 - 一覧・詳細・回答表示後へ展開式UIを追加し、肯定/難易度/問題報告を分離した。送信済み表示、コメント、解除、失敗時の再試行を備え、Again/Hard/Good/Easyとは別目的であることを明示した。
 - Unit/Integration/Migration test、fresh local reset、2ユーザーのcreate/read/update/delete/cross-user/forgery実測を追加した。`npm run verify:p6-03:local`で再現できる。feedbackはGroundingを自動変更せず、AIやuser contentを自動修正しない。
 
-**後続事項:** P6-P1のprompt/provider/model version tracking後に正規versionとのsegmentを追加する。P6-04 daily prescription、P6-05 dashboard、P6-06 privacy-safe Product Eventは未実装である。
+**後続事項:** P6-P1のprompt/provider/model version tracking後に正規versionとのsegmentを追加する。P6-04は実装済み。P6-05 dashboard、P6-06 privacy-safe Product Eventは未実装である。
+
+### P6-04 — Daily Learning Prescription（実装完了）
+
+**Goal:** `approved && grounded`だけを対象に、FSRSを変更せず、ユーザーの今日の時間内で完了可能な処方を提示する。
+
+**2026-07-13で完了したチケット内作業:**
+
+- `study_prescriptions` / `study_prescription_items`、owner-only RLS、direct mutation revoke、profile/version/objectを再検証するsecurity-definer save/start/delete RPC、session completion同期triggerを新Migrationに追加。
+- overdue→当日due→残余newの決定論的な処方、reason code、日本語表示、deferred due、exam-aware status、type/ユーザー別安全見積り、近似7日forecast、profile/review/object input fingerprint cacheを追加。
+- Dashboardの最小カードからcourse別の今日の処方取得、現在入力での再計算、処方限定session開始、選定理由・予測・穏やかなoverload選択肢を実データで接続。P6-05の本格dashboardは未実装。
+- Unit/Integration/Migration test、fresh local reset、実2ユーザーRLS/RPC/forgery、処方→session→rating→完了同期を`npm run verify:p6-04:local`で検証した。
+
+**P6-01統合ゲート:** 完了。**Phase 6 P0全体:** 未完了（P6-05〜P6-07が残る）。
 
 ## Phase 6 P1 — Medical generation quality
 

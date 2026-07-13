@@ -65,7 +65,7 @@ MVPはPDFの保存・ページ抽出・根拠付き問題生成・ユーザー�
 - [x] `typecheck`, `lint`, `test`, `build`がNode 24.14.0ですべて成功する。
 - [ ] 実Supabase projectで2ユーザーのreview RLS/RPC integration testを行う（資格情報未提供）。
 
-## Phase 6 — P6-00 / P6-01 / P6-02 / P6-03 complete
+## Phase 6 — P6-00 / P6-01 / P6-02 / P6-03 / P6-04 complete
 
 Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHASE6_SPEC.md)を正とする。P6-00のlocal Supabase検証は[PHASE5_VERIFICATION.md](PHASE5_VERIFICATION.md)に記録済み。
 
@@ -77,7 +77,7 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] 3ステップonboardingと後編集設定画面で、onboarding completionを追跡する。
 - [x] fresh Migration resetとlocal 2-user cross-tenant read/update/delete/owner-forgery検証を実施する。
 - [x] Unit Testとin-memory lifecycle Integration Testを追加する。
-- [ ] P6-04のdaily prescriptionがprofileの`daily_study_minutes`とexam contextを実際のqueueへ使用する。これはP6-04の後続統合完了ゲートである。
+- [x] P6-04のdaily prescriptionがprofileの`daily_study_minutes`とexam contextを実際のqueueへ使用する。P6-01の後続統合ゲートは完了。
 
 ### P6-02 — Grounding Quality v1
 
@@ -97,4 +97,12 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] Grounding関連feedbackを相関分析できるようにしつつ、reportだけではgrounding status、AI本文、ユーザー編集、学習キューを自動変更しない。
 - [x] Unit Test、Integration Test、Migration test、fresh local Supabase reset、実2-user cross-tenant RLS/RPC検証を追加する。
 
-P6-04以降のdaily prescription、actionable dashboard、product events、beta onboardingは未実装である。
+### P6-04 — Daily Learning Prescription
+
+- [x] `approved && grounded`だけを対象に、timezone日付境界でoverdue、当日due、残余newを決定論的に選ぶ。
+- [x] daily minutesを時間budget、exam date/typeを新規導入数・既存category重み・plan statusへ使用し、FSRS scheduling列を直接変更しない。
+- [x] reason code、日本語表示、deferred due、overloadの穏やかな選択肢、priority topic、近似であることを明示した7日forecastを保存・表示する。
+- [x] profile/review/object入力fingerprintを持つsnapshot、profile version変更時の再生成、処方限定study session、rating後の完了同期を実装する。
+- [x] owner-only RLS、認可済みRPC、foreign course/object/profile-version/user-id偽装拒否、fresh local Migration、実2-user検証、Unit/Integration/Migration testを追加する。
+
+P6-05のactionable dashboard、P6-06 product events、P6-07 beta onboardingは未実装であり、Phase 6 P0全体は未完了である。

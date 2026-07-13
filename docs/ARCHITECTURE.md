@@ -55,4 +55,6 @@ No embedding/vector store is introduced in Phase 3. Detection uses normalized te
 4. `record_study_review` RPCがreview state、append-only log、session item、session集計を1 transactionで更新し、idempotency keyの再送を安全に処理する。
 5. Dashboardとreview UIはRoute Handlerから実データを取得する。P6-01のcourse profileとP6-02のgrounding qualityは導入済みであり、通常キューは`approved && grounded`のみを対象にする。
 6. P6-03のquality feedbackは問題詳細、確認一覧、回答表示後からcaller-scoped APIへ送る。mutation RPCが所有権を確認し、Learning Object由来の分析metadataだけを保存する。feedbackはGrounding、FSRS、AI本文を自動変更しない。
-7. daily prescription、actionable dashboard、privacy-safe product eventsはP6-04〜06の後続設計であり、未導入である。
+7. P6-04 daily prescriptionはcaller-scoped APIでprofile、review state/history、`approved && grounded` Learning Objectを読み、overdue→当日due→残余newを秒budget内で選ぶ。snapshotをowner-only RPCで保存し、処方限定sessionを既存の`create_study_session`で開始する。
+8. FSRS state/log/dueは`record_study_review`だけが更新する。そのRPCでsession itemが完了した時に、処方itemと親処方の完了をtriggerで同期する。P6-04はfuture FSRSを変更せず、7日forecastのnew分は近似であることをUIに明示する。
+9. P6-05 actionable dashboardとP6-06 privacy-safe product eventsは後続であり、P6-04の最小カードはそれらの完了を意味しない。

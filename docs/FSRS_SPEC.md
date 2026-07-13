@@ -24,3 +24,9 @@ AI判定はフィードバックであり、FSRS ratingを確定しない。ユ�
 ## Transaction and access
 
 review state更新、review log追記、session item完了、session集計は`record_study_review`の1 transactionで行う。authenticatedユーザーの直接insert/update policyは削除し、RPC内で`auth.uid()`、session、item、Learning Object所有権を再確認する。同一idempotency keyの再送は既存logの結果を返し、二重更新しない。
+
+## Daily prescription boundary (P6-04)
+
+Daily PrescriptionはFSRSの代替schedulerではない。`daily_study_minutes`、試験日、importance、chapter coverage、Again/lapse、回答時間、既存`due_at`を使い、今日の順番・新規導入数・過負荷表示だけを決める。`difficulty`、`stability`、`retrievability`、`due_at`を処方処理で補正・更新しない。
+
+処方から開始したsessionでも、FSRS更新は従来どおり`record_study_review`のrating transactionだけが担う。`study_prescription_items.completed_at`はsession itemがそのRPCを通じて完了した場合だけ同期される。7日forecastの新規分はFSRS未来simulationではなく、既存dueと安全な新規見積りに基づく近似である。

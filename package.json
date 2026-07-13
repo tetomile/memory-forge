@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "verify:p6-02:local": "node scripts/verify-p6-02-local-supabase.mjs",
-    "verify:p6-03:local": "node scripts/verify-p6-03-local-supabase.mjs"
+    "verify:p6-03:local": "node scripts/verify-p6-03-local-supabase.mjs",
+    "verify:p6-04:local": "node scripts/verify-p6-04-local-supabase.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",

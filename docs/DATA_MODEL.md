@@ -9,6 +9,8 @@ auth.users 1─N courses 1─N documents 1─N document_chunks
                   └─N knowledge_items ─N learning_objects
 auth.users 1─N review_states / review_logs / study_sessions
 study_sessions 1─N study_session_items ─1 learning_objects
+study_prescriptions 1─N study_prescription_items ─1 learning_objects
+study_prescriptions 0..1─N study_sessions
 documents 1─N processing_jobs
 processing_jobs 1─N knowledge_extraction_batches 1─N knowledge_items
 knowledge_items N─N duplicate/contradiction candidates
@@ -37,6 +39,9 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - `learning_object_feedback`は`(user_id, learning_object_id, feedback_type)`で一意とする。typeは肯定、難易度・粒度、品質問題の10種類、source contextは5種類である。任意コメントは1000文字以下で、PDF本文、根拠抜粋、問題・答え、学習者回答を複製しない。
 - feedbackはcourse ID、Learning Object type/status、grounding status、`user_edited`、`generation_item_id`、存在するcourse profile versionだけを安全なスナップショットとして保持する。prompt/provider/modelの正規version列はまだ存在しないため、P6-P1のversion trackingより前に推測値を保存しない。
 - `study_session_id`と`review_log_id`は任意参照であり、付与する場合は同じuserかつ同じLearning Objectを所有するrecordだけを受け入れる。Learning Object削除時はfeedbackもcascadeし、session/log削除時は参照をnullにする。
+- `study_prescriptions`はユーザー、active course、ユーザーtimezoneの日付、profile version、algorithm version、入力fingerprintの不変スナップショットである。due/overdue/new/deferred count、秒/分budget、exam status、priority topics、7日forecast、開始・完了を持つ。同じ入力はunique constraintで再利用し、profile/review/object変化は新しいfingerprintで比較可能にする。
+- `study_prescription_items`は処方時点のqueue種別・順番・見積り・reason code・due/overdue/importance/chapter snapshot・新規判定・session item・完了時刻を持つ。prescription内のLearning Objectと順番は一意、親削除時はcascade、Learning Object削除時もcascade、Knowledge Item削除はrestrictでprovenanceを守る。
+- `study_sessions.prescription_id`は処方開始sessionを任意で参照する。完了は`record_study_review`がsession itemを完了した後のtriggerだけが反映し、処方の表示・分析がFSRS scheduling列を直接更新しない。
 - 頻出の所有権join、due、status、document/course、job statusへindexを置く。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。
