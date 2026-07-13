@@ -37,6 +37,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 const PAGE_SIZE = 20;
+const GROUNDING_FILTERS = ["grounded", "weak_evidence", "ambiguous_answer", "page_mismatch", "missing_source", "duplicate_candidate", "answer_leak", "needs_human_review"] as const;
+const FEEDBACK_FILTERS = ["wrong", "duplicate", "ambiguous"] as const;
 
 const objectRowSchema = z.object({
   id: z.uuid(),
@@ -86,6 +88,7 @@ const candidateLinkSchema = z.object({
   similarity_score: z.number(),
   rationale: z.string(),
 });
+const feedbackObjectSchema = z.object({ learning_object_id: z.uuid() });
 
 type ObjectRow = z.infer<typeof objectRowSchema>;
 type CourseOption = z.infer<typeof optionCourseSchema>;
@@ -124,7 +127,26 @@ export function LearningObjectList() {
   const [documentFilter, setDocumentFilter] = useState("all");
   const [chapterFilter, setChapterFilter] = useState("all");
   const [knowledgeFilter, setKnowledgeFilter] = useState("all");
+  const [groundingFilter, setGroundingFilter] = useState("all");
+  const [feedbackFilter, setFeedbackFilter] = useState("all");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams(window.location.search);
+      const courseId = query.get("courseId");
+      const chapter = query.get("chapter");
+      const status = query.get("status");
+      const grounding = query.get("grounding");
+      const feedback = query.get("feedback");
+      if (courseId) setCourseFilter(courseId);
+      if (chapter) setChapterFilter(chapter);
+      if (status && ["draft", "needs_review", "approved", "hidden"].includes(status)) setStatusFilter(status);
+      if (grounding && (GROUNDING_FILTERS as readonly string[]).includes(grounding)) setGroundingFilter(grounding);
+      if (feedback && (FEEDBACK_FILTERS as readonly string[]).includes(feedback)) setFeedbackFilter(feedback);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const loadOptions = useCallback(async () => {
     if (!supabase) return;
@@ -142,6 +164,17 @@ export function LearningObjectList() {
     if (!supabase) return;
     setLoading(true);
     try {
+      let feedbackObjectIds: string[] | null = null;
+      if (feedbackFilter !== "all") {
+        const { data: feedbackData, error: feedbackError } = await supabase
+          .from("learning_object_feedback")
+          .select("learning_object_id")
+          .eq("feedback_type", feedbackFilter);
+        if (feedbackError) throw new Error(`品質フィードバックを読み込めませんでした: ${feedbackError.message}`);
+        const parsedFeedback = z.array(feedbackObjectSchema).safeParse(feedbackData as unknown);
+        if (!parsedFeedback.success) throw new Error("品質フィードバックの形式が不正です");
+        feedbackObjectIds = parsedFeedback.data.map((item) => item.learning_object_id);
+      }
       let query = supabase
         .from("learning_objects")
         .select(OBJECT_SELECT, { count: "exact" })
@@ -152,6 +185,17 @@ export function LearningObjectList() {
       if (importanceFilter !== "all") query = query.eq("importance", importanceFilter);
       if (statusFilter !== "all") query = query.eq("status", statusFilter);
       if (validationFilter !== "all") query = query.eq("validation_status", validationFilter);
+      if (groundingFilter !== "all") query = query.eq("grounding_status", groundingFilter);
+      if (feedbackObjectIds !== null) {
+        if (feedbackObjectIds.length === 0) {
+          setObjects([]);
+          setTotal(0);
+          setCandidateLinks([]);
+          setError(null);
+          return;
+        }
+        query = query.in("id", feedbackObjectIds);
+      }
       if (courseFilter !== "all") query = query.eq("knowledge_item.course_id", courseFilter);
       if (documentFilter !== "all") query = query.eq("source_document_id", documentFilter);
       if (knowledgeFilter !== "all") query = query.eq("knowledge_item_id", knowledgeFilter);
@@ -189,7 +233,7 @@ export function LearningObjectList() {
     } finally {
       setLoading(false);
     }
-  }, [chapterFilter, courseFilter, documentFilter, importanceFilter, knowledgeFilter, page, search, statusFilter, supabase, typeFilter, validationFilter]);
+  }, [chapterFilter, courseFilter, documentFilter, feedbackFilter, groundingFilter, importanceFilter, knowledgeFilter, page, search, statusFilter, supabase, typeFilter, validationFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadOptions().catch((optionError: unknown) => {
@@ -250,6 +294,8 @@ export function LearningObjectList() {
           <Filter label="重要度" value={importanceFilter} onChange={(value) => { setImportanceFilter(value); resetPage(); }} options={["essential", "important", "standard", "advanced", "excluded"].map((value) => ({ value, label: value }))} />
           <Filter label="状態" value={statusFilter} onChange={(value) => { setStatusFilter(value); resetPage(); }} options={["draft", "needs_review", "approved", "hidden"].map((value) => ({ value, label: statusLabel(value) }))} />
           <Filter label="検証" value={validationFilter} onChange={(value) => { setValidationFilter(value); resetPage(); }} options={["pending", "valid", "needs_review", "rejected"].map((value) => ({ value, label: validationLabel(value) }))} />
+          <Filter label="根拠" value={groundingFilter} onChange={(value) => { setGroundingFilter(value); resetPage(); }} options={GROUNDING_FILTERS.map((value) => ({ value, label: groundingStatusLabel(value) }))} />
+          <Filter label="報告" value={feedbackFilter} onChange={(value) => { setFeedbackFilter(value); resetPage(); }} options={FEEDBACK_FILTERS.map((value) => ({ value, label: value === "wrong" ? "内容に誤り" : value === "duplicate" ? "重複" : "曖昧" }))} />
           <Filter label="教材" value={courseFilter} onChange={(value) => { setCourseFilter(value); setDocumentFilter("all"); setKnowledgeFilter("all"); resetPage(); }} options={courses.map((course) => ({ value: course.id, label: course.title }))} />
           <Filter label="PDF" value={documentFilter} onChange={(value) => { setDocumentFilter(value); resetPage(); }} options={documents.map((document) => ({ value: document.id, label: document.filename }))} />
           <Filter label="章" value={chapterFilter} onChange={(value) => { setChapterFilter(value); resetPage(); }} options={chapters.map((chapter) => ({ value: chapter, label: chapter }))} />

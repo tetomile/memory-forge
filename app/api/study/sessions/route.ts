@@ -7,8 +7,10 @@ import { SupabaseReviewRepository } from "@/lib/supabase/review-server";
 const requestSchema = z.object({
   mode: z.enum(["today", "new", "review", "course", "minutes_5", "minutes_10"]),
   courseId: z.uuid().nullable(),
+  chapter: z.string().trim().min(1).max(300).nullable().optional(),
 }).superRefine((value, context) => {
   if (value.mode === "course" && !value.courseId) context.addIssue({ code: "custom", path: ["courseId"], message: "教材を選択してください" });
+  if (value.chapter && (value.mode !== "course" || !value.courseId)) context.addIssue({ code: "custom", path: ["chapter"], message: "章別学習の指定が不正です" });
 });
 
 export async function GET() {
@@ -27,7 +29,12 @@ export async function POST(request: NextRequest) {
   try {
     const repository = await authenticatedRepository();
     const plannedMinutes = parsed.data.mode === "minutes_5" ? 5 : parsed.data.mode === "minutes_10" ? 10 : 30;
-    return NextResponse.json(await repository.createSession({ ...parsed.data, plannedMinutes }));
+    return NextResponse.json(await repository.createSession({
+      mode: parsed.data.mode,
+      courseId: parsed.data.courseId,
+      plannedMinutes,
+      ...(parsed.data.chapter === undefined ? {} : { chapter: parsed.data.chapter }),
+    }));
   } catch (error: unknown) {
     return errorResponse(error);
   }

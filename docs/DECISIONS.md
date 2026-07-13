@@ -107,3 +107,7 @@ P6-03では同一ユーザー・同一Learning Object・同一feedback typeを�
 P6-04はprofile、exam日、importance、chapter coverage、過去のAgain/lapse/回答時間、既存dueを使って、今日の順番・新規導入量・過負荷表示を決める。`difficulty`、`stability`、`retrievability`、`due_at`を処方が直接変えることはない。処方itemの完了は既存`record_study_review`がsession itemを完了した後だけ同期する。
 
 処方は入力fingerprintを保存して同じ日・同じprofile/object/review状態のsnapshotを再利用する。profile versionまたは入力値が変われば新規snapshotを作る。7日forecastの新規分は確定日程ではなく、既存dueと安全な見積りによる近似として表示する。P6-05は表示を拡張してもこの所有権・FSRS境界を変更しない。
+
+## D-027 — Dashboard is an actionable read model, not a second scheduler
+
+P6-05はP6-04の処方、P6-02のgrounding、P6-03のfeedback、Phase 5のFSRS sessionを一つのowner-scoped read modelとして表示する。順位はactive session、overdue、plan risk、exam date、essential unlearned、titleの決定論的順序とする。dashboardはFSRS値、grounding status、feedback、profileを直接更新せず、既存の認可済み操作へ遷移する。Product Event保存はP6-06、sample course/onboardingはP6-07まで導入しない。

@@ -135,3 +135,6 @@ Never include raw PDF text, full answers, patient information, or secrets in ana
 | Profile result comparison | profile version、exam type、daily minutesを処方snapshotと安全にjoin |
 
 P6-06では`study_prescription_viewed`、`study_prescription_started`、`study_prescription_completed`をprivacy-safe eventへ接続する。現在のP6-04はview eventを保存せず、処方画面はP6-05の本格dashboardを代替しない。
+## P6-05 dashboard boundary (implemented, no telemetry)
+
+The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. It stores no view/click event and copies no raw learning content. P6-06 may add the privacy-safe events `dashboard_viewed`, `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, `dashboard_course_selected`, `quality_review_opened`, and `recent_session_opened`; P6-05 deliberately does not call an event API.

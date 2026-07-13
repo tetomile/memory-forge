@@ -37,7 +37,7 @@ const objectRowSchema = z.object({
   grounding_checked_at: z.string().nullable(),
 });
 
-const knowledgeRowSchema = z.object({ id: z.uuid(), course_id: z.uuid() });
+const knowledgeRowSchema = z.object({ id: z.uuid(), course_id: z.uuid(), hierarchy_path: z.array(z.string()), title: z.string() });
 const courseRowSchema = z.object({ id: z.uuid(), title: z.string() });
 const documentRowSchema = z.object({ id: z.uuid(), filename: z.string() });
 const stateRowSchema = z.object({
@@ -77,6 +77,7 @@ export type CreateSessionInput = {
   mode: StudySessionMode;
   plannedMinutes: number;
   courseId: string | null;
+  chapter?: string | null;
 };
 
 export type DashboardData = {
@@ -95,8 +96,10 @@ export class SupabaseReviewRepository {
     const timezone = await this.getTimezone();
     const now = new Date();
     const allItems = await this.loadOwnedApprovedObjects();
-    const scoped = input.courseId ? allItems.filter((item) => item.courseId === input.courseId) : allItems;
+    const courseScoped = input.courseId ? allItems.filter((item) => item.courseId === input.courseId) : allItems;
+    const scoped = input.chapter ? courseScoped.filter((item) => item.chapter === input.chapter) : courseScoped;
     if (input.mode === "course" && !input.courseId) throw new Error("教材を選択してください");
+    if (input.chapter && !input.courseId) throw new Error("章を指定するには教材を選択してください");
     const states = await this.loadStates(scoped.map((object) => object.id));
     const stateByObjectId = new Map(states.map((state) => [state.learningObjectId, state]));
     const candidates = scoped.map((object) => toQueueCandidate(object, stateByObjectId.get(object.id) ?? null, now, timezone));
@@ -288,7 +291,7 @@ export class SupabaseReviewRepository {
     const knowledgeIds = [...new Set(rows.map((row) => row.knowledge_item_id))];
     const documentIds = [...new Set(rows.map((row) => row.source_document_id))];
     const [{ data: knowledgeData, error: knowledgeError }, { data: documentData, error: documentError }] = await Promise.all([
-      this.supabase.from("knowledge_items").select("id, course_id").in("id", knowledgeIds),
+      this.supabase.from("knowledge_items").select("id, course_id, hierarchy_path, title").in("id", knowledgeIds),
       this.supabase.from("documents").select("id, filename").in("id", documentIds),
     ]);
     if (knowledgeError || documentError) throw new Error(`学習問題の根拠を取得できませんでした: ${knowledgeError?.message ?? documentError?.message}`);
@@ -309,7 +312,7 @@ export class SupabaseReviewRepository {
       const course = knowledgeRow ? courseById.get(knowledgeRow.course_id) : undefined;
       if (!knowledgeRow || !document || !course) return [];
       return [{
-        id: row.id, courseId: course.id, courseTitle: course.title, sourceDocumentId: row.source_document_id,
+        id: row.id, courseId: course.id, courseTitle: course.title, chapter: knowledgeRow.hierarchy_path[0] || knowledgeRow.title || "未分類", sourceDocumentId: row.source_document_id,
         sourceFilename: document.filename, type: row.type, prompt: row.prompt, answer: row.answer,
         acceptedAnswers: row.accepted_answers, explanation: row.explanation, hint: row.hint,
         misconception: row.misconception, importance: row.importance, sourcePageStart: row.source_page_start,

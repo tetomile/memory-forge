@@ -168,6 +168,17 @@ Every metric must link to an action. Avoid decorative analytics.
 **Done when:** no placeholder data; mobile-first; empty/loading/error states.
 **Size:** M
 
+#### Implementation record — 2026-07-13
+
+- `/api/study/dashboard` now returns a caller-scoped, Zod-validated summary assembled server-side from active courses, cached P6-04 prescription snapshots, compact Learning Object/FSRS/feedback/session columns, and bounded recent history. The browser makes one dashboard request rather than fan-out requests. It does not read source excerpts, prompts, answers, learner answers, or PDF content.
+- The primary action is deterministic: active/paused session, selected/current prescription, plan generation, problem approval, then PDF upload. It shows the current course’s estimate, due/new/overdue counts, status, days to exam, topics, and snapshot time. P6-04 remains the only creator/recalculator of prescriptions, and the existing start RPC remains the only prescription-to-session transition.
+- Active courses remain visible. Selection is deterministic by active session, overdue count, overloaded/at-risk state, nearest exam, essential unlearned items, then Japanese title. The selected course has a full persisted prescription; other courses use safe snapshot overview fields only.
+- The dashboard displays Japanese, icon-backed plan status; reason-code labels; explicit approximate seven-day forecast and daily capacity delta; non-mastery chapter coverage; grounding/feedback quality counts; and bounded recent session summaries. It has no tracking calls (P6-06) and no sample-course/onboarding feature (P6-07).
+- A chapter-scoped course session filters only existing `approved && grounded` objects before using the existing FSRS ranking and `create_study_session` RPC. It does not alter FSRS scheduling rules or add a migration.
+- The manual procedure and automated/local verification boundary are recorded in [P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md).
+
+**P6-05 status: implemented.** P6-06 Product Events and P6-07 onboarding/sample course remain incomplete; Phase 6 P0 as a whole is not complete.
+
 ---
 
 ### P6-06 Product events and activation

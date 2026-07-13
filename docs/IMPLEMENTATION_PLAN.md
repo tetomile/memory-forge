@@ -111,6 +111,17 @@ P6-00は`8c57a02`で完了。Docker上のlocal Supabaseをfresh resetし、5本�
 
 **P6-01統合ゲート:** 完了。**Phase 6 P0全体:** 未完了（P6-05〜P6-07が残る）。
 
+### P6-05 — Actionable Dashboard（実装完了）
+
+**Goal:** 学習者がホームを開いた時点で、根拠確認済みの実データから次の安全な操作を判断・実行できるようにする。
+
+- caller-scoped dashboard summary API、Primary Action、複数active courseの決定論的な選択、P6-04処方の詳細と再計算/開始、7日forecast、chapter coverage、quality summary、recent sessionsを追加した。
+- standard learning queueには引き続き`approved && grounded`のみを入れる。dashboardはgrounding/feedback/FSRSを直接変更せず、既存の認可済み画面・RPCへリンクする。
+- chapterリンクはcourseとchapterを渡して既存FSRS queue/rankingでsessionを作る。P6-04の処方ロジック、P6-06 telemetry、P6-07 sample courseは再実装しない。
+- 新Migrationは不要。既存のcourse/status、review state due、session status、feedback、grounded queue indexを利用する。unit/integration testと手動検証は[P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md)に記録する。
+
+**Phase 6 P0全体:** 未完了（P6-06、P6-07が残る）。
+
 ## Phase 6 P1 — Medical generation quality
 
 medical knowledge taxonomy、question-type router、cause/effect、compare/contrast、prompt/model version、owner-created contentによるblinded evaluation set、"Why now?"表示を扱う。P0のactivation・trustを先に検証する。

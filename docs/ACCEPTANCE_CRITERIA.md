@@ -106,3 +106,12 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] owner-only RLS、認可済みRPC、foreign course/object/profile-version/user-id偽装拒否、fresh local Migration、実2-user検証、Unit/Integration/Migration testを追加する。
 
 P6-05のactionable dashboard、P6-06 product events、P6-07 beta onboardingは未実装であり、Phase 6 P0全体は未完了である。
+# P6-05 Actionable Dashboard acceptance record
+
+- [x] Primary Action prioritizes an active session, an existing prescription, plan creation, approval, and PDF upload without mock data.
+- [x] Active-course selection is deterministic and retains all active courses.
+- [x] Plan status, reason labels, completion, capacity delta, approximate seven-day forecast, chapter learning status, quality summary, and recent sessions use actual persisted data.
+- [x] Navigation performs an existing action: start/resume study, prescription recalculation, profile settings, upload, approval, chapter study/list, Knowledge Item list, quality list, session result.
+- [x] Loading, empty, error, partial-error/retry, responsive layout, keyboard focus, headings, alerts, and textual status are implemented without a new UI library.
+- [x] No dashboard-specific table/RPC is needed; caller-scoped API plus existing RLS/RPC boundaries are retained and local two-user verification is documented.
+- [x] P6-05 unit/integration tests and the manual procedure are present. P6-06 Product Events and P6-07 onboarding/sample course are not claimed as implemented.

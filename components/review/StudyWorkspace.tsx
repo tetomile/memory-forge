@@ -32,6 +32,7 @@ export function StudyWorkspace() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [courses, setCourses] = useState<Array<{ id: string; title: string }>>([]);
   const [courseId, setCourseId] = useState<string>("");
+  const [chapter, setChapter] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [revealed, setRevealed] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
@@ -56,19 +57,33 @@ export function StudyWorkspace() {
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    void Promise.all([fetch("/api/study/sessions"), fetch("/api/study/dashboard")]).then(async ([activeResponse, dashboardResponse]) => {
-      const activeBody: unknown = await activeResponse.json().catch(() => null);
-      const dashboardBody: unknown = await dashboardResponse.json().catch(() => null);
-      const active = z.object({ active: snapshotSchema.nullable() }).safeParse(activeBody);
-      const dashboard = dashboardSchema.safeParse(dashboardBody);
-      if (active.success) setSnapshot(active.data.active);
-      if (dashboard.success) setCourses(dashboard.data.courses);
-    }).catch(() => setError("学習データを取得できませんでした"));
+    const timer = window.setTimeout(() => {
+      const sessionId = new URLSearchParams(window.location.search).get("sessionId");
+      const requestedCourseId = new URLSearchParams(window.location.search).get("courseId");
+      const requestedChapter = new URLSearchParams(window.location.search).get("chapter");
+      if (requestedCourseId) setCourseId(requestedCourseId);
+      if (requestedChapter) setChapter(requestedChapter);
+      const sessionRequest = sessionId ? fetch(`/api/study/sessions/${encodeURIComponent(sessionId)}`) : fetch("/api/study/sessions");
+      void Promise.all([sessionRequest, fetch("/api/study/dashboard")]).then(async ([activeResponse, dashboardResponse]) => {
+        const activeBody: unknown = await activeResponse.json().catch(() => null);
+        const dashboardBody: unknown = await dashboardResponse.json().catch(() => null);
+        const dashboard = dashboardSchema.safeParse(dashboardBody);
+        if (sessionId) {
+          const snapshot = snapshotSchema.safeParse(activeBody);
+          if (snapshot.success) setSnapshot(snapshot.data);
+        } else {
+          const active = z.object({ active: snapshotSchema.nullable() }).safeParse(activeBody);
+          if (active.success) setSnapshot(active.data.active);
+        }
+        if (dashboard.success) setCourses(dashboard.data.courses);
+      }).catch(() => setError("学習データを取得できませんでした"));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function start(mode: z.infer<typeof sessionSchema>["mode"]) {
     setError(null);
-    const response = await fetch("/api/study/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, courseId: mode === "course" ? courseId || null : null }) });
+    const response = await fetch("/api/study/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, courseId: mode === "course" ? courseId || null : null, chapter: mode === "course" ? chapter : null }) });
     const body: unknown = await response.json().catch(() => null);
     const parsed = snapshotSchema.safeParse(body);
     if (!response.ok || !parsed.success) { setError("学習セッションを開始できませんでした"); return; }
@@ -124,7 +139,7 @@ export function StudyWorkspace() {
     window.open(parsed.data.url, "_blank", "noopener,noreferrer");
   }
 
-  if (!snapshot) return <section className="space-y-6"><div className="panel p-6"><p className="eyebrow">Study modes</p><h2 className="mt-2 text-2xl font-semibold">何を学習しますか？</h2><p className="mt-2 text-sm text-[var(--muted)]">公開済み問題だけを対象にします。回答前に正解は表示されません。</p><div className="mt-5 flex flex-wrap gap-3"><button className="button-primary" onClick={() => void start("today")}><Play size={16} /> 今日の復習</button><button className="button-secondary" onClick={() => void start("new")}>新規問題</button><button className="button-secondary" onClick={() => void start("review")}>復習問題</button><button className="button-secondary" onClick={() => void start("minutes_5")}>5分モード</button><button className="button-secondary" onClick={() => void start("minutes_10")}>10分モード</button></div><div className="mt-5 flex flex-wrap gap-3"><select className="input-field max-w-xs" value={courseId} onChange={(event) => setCourseId(event.target.value)}><option value="">教材を選択</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button className="button-secondary" disabled={!courseId} onClick={() => void start("course")}>特定教材を学習</button></div></div>{error && <p className="text-sm text-red-700">{error}</p>}</section>;
+  if (!snapshot) return <section className="space-y-6"><div className="panel p-6"><p className="eyebrow">Study modes</p><h2 className="mt-2 text-2xl font-semibold">何を学習しますか？</h2><p className="mt-2 text-sm text-[var(--muted)]">公開済み問題だけを対象にします。回答前に正解は表示されません。</p><div className="mt-5 flex flex-wrap gap-3"><button className="button-primary" onClick={() => void start("today")}><Play size={16} /> 今日の復習</button><button className="button-secondary" onClick={() => void start("new")}>新規問題</button><button className="button-secondary" onClick={() => void start("review")}>復習問題</button><button className="button-secondary" onClick={() => void start("minutes_5")}>5分モード</button><button className="button-secondary" onClick={() => void start("minutes_10")}>10分モード</button></div><div className="mt-5 flex flex-wrap gap-3"><select className="input-field max-w-xs" value={courseId} onChange={(event) => { setCourseId(event.target.value); setChapter(null); }}><option value="">教材を選択</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button className="button-secondary" disabled={!courseId} onClick={() => void start("course")}>{chapter ? `「${chapter}」を学習` : "特定教材を学習"}</button></div>{chapter ? <p className="mt-3 text-sm text-[var(--muted)]">章別学習: {chapter}</p> : null}</div>{error && <p className="text-sm text-red-700">{error}</p>}</section>;
 
   if (!current || snapshot.session.status === "completed" || snapshot.session.status === "abandoned") return <SessionResult snapshot={snapshot} onRestart={() => setSnapshot(null)} />;
   const paused = snapshot.session.status === "paused";

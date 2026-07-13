@@ -83,3 +83,9 @@ P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedback、
 ## Threats
 
 主な脅威はIDOR、公開bucket、service key漏洩、悪意あるPDF、prompt injection、署名URL漏洩、AIによる根拠なし生成、ユーザー編集の上書き、機密ログである。RLSを最終認可境界とし、UIの非表示だけに依存しない。
+## Controls implemented in Phase 6 P6-05
+
+- The dashboard route authenticates the caller and accepts only an optional course UUID, never a user ID. The server repository uses the caller-scoped Supabase client, so all source reads remain subject to existing owner-only RLS. A foreign course UUID is rejected with a user-safe not-found response and yields no summary.
+- The dashboard has no `SECURITY DEFINER` RPC, no service-role client, and no direct mutation path. Prescription start/recalculation, session operations, feedback, and grounding continue through their existing owner-checking endpoints/RPCs.
+- Dashboard aggregation selects only operational metadata. It excludes raw PDF text, excerpts, prompts, answers, learner answers, comments, passwords, tokens, and secret keys. Recent history is bounded (sessions: 12; logs: 500).
+- Fresh local reset plus P6-02/P6-03/P6-04 two-user verification re-checks the underlying Storage, grounding, feedback, prescription, session, and RPC ownership boundaries. See [P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md).

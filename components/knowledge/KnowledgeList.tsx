@@ -128,6 +128,17 @@ export function KnowledgeList() {
   const [chapterFilter, setChapterFilter] = useState("all");
   const [themeFilter, setThemeFilter] = useState("all");
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams(window.location.search);
+      const courseId = query.get("courseId");
+      const chapter = query.get("chapter");
+      if (courseId) setCourseFilter(courseId);
+      if (chapter) setChapterFilter(chapter);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const load = useCallback(async () => {
     if (!supabase) return;
     const [courseResult, candidateResult] = await Promise.all([

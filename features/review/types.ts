@@ -30,6 +30,7 @@ export type ApprovedLearningObject = {
   id: string;
   courseId: string;
   courseTitle: string;
+  chapter?: string;
   sourceDocumentId: string;
   sourceFilename: string;
   type: LearningObjectType;
