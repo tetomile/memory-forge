@@ -21,6 +21,11 @@ import {
 import { groundingStatusSchema } from "@/features/grounding/quality";
 import { knowledgeCategorySchema, knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import { learningObjectTypeSchema } from "@/features/learning/schema";
+import { medicalTaxonomyDimensionSchema } from "@/features/medical-taxonomy/definitions";
+import {
+  medicalTaxonomyAssignmentSourceSchema,
+  medicalTaxonomyReviewStatusSchema,
+} from "@/features/medical-taxonomy/schema";
 
 const courseRowSchema = z.object({ id: z.uuid(), status: z.literal("active") });
 const userProfileRowSchema = z.object({ timezone: z.string().min(1).max(80), daily_study_minutes: z.number().int().min(5).max(720) });
@@ -49,6 +54,12 @@ const stateRowSchema = z.object({
 });
 const reviewLogRowSchema = z.object({ learning_object_id: z.uuid(), rating: z.enum(["again", "hard", "good", "easy"]), hint_used: z.boolean().nullable(), response_time_ms: z.number().int().nonnegative() });
 const prerequisiteRowSchema = z.object({ prerequisite_id: z.uuid() });
+const taxonomyAssignmentRowSchema = z.object({
+  knowledge_item_id: z.uuid(),
+  assignment_source: medicalTaxonomyAssignmentSourceSchema,
+  review_status: medicalTaxonomyReviewStatusSchema,
+  term: z.object({ taxonomy_version: z.string(), dimension: medicalTaxonomyDimensionSchema, code: z.string() }),
+});
 const rpcSaveResultSchema = z.object({ prescriptionId: z.uuid(), reused: z.boolean() });
 const rpcStartResultSchema = z.object({ sessionId: z.uuid(), reused: z.boolean() });
 
@@ -244,20 +255,42 @@ export class SupabaseDailyPrescriptionRepository {
     const inCourseKnowledgeIds = knowledge.data.map((row) => row.id);
     if (inCourseKnowledgeIds.length === 0) return [];
     const objectIds = objects.data.map((row) => row.id);
-    const [{ data: stateData, error: stateError }, { data: logData, error: logError }, { data: prerequisiteData, error: prerequisiteError }] = await Promise.all([
+    const [
+      { data: stateData, error: stateError },
+      { data: logData, error: logError },
+      { data: prerequisiteData, error: prerequisiteError },
+      { data: taxonomyData, error: taxonomyError },
+    ] = await Promise.all([
       this.supabase.from("review_states").select("learning_object_id, due_at, retrievability, difficulty, stability, lapses, review_count, last_reviewed_at, average_response_time_ms").in("learning_object_id", objectIds),
       this.supabase.from("review_logs").select("learning_object_id, rating, hint_used, response_time_ms").in("learning_object_id", objectIds),
       this.supabase.from("knowledge_item_prerequisites").select("prerequisite_id").in("prerequisite_id", inCourseKnowledgeIds),
+      this.supabase.from("knowledge_item_taxonomy_assignments")
+        .select("knowledge_item_id, assignment_source, review_status, term:medical_taxonomy_terms!knowledge_item_taxonomy_assignments_taxonomy_term_id_fkey(taxonomy_version, dimension, code)")
+        .in("knowledge_item_id", inCourseKnowledgeIds),
     ]);
-    if (stateError || logError || prerequisiteError) throw new Error(`復習履歴を取得できませんでした: ${stateError?.message ?? logError?.message ?? prerequisiteError?.message}`);
+    if (stateError || logError || prerequisiteError || taxonomyError) throw new Error(`復習履歴を取得できませんでした: ${stateError?.message ?? logError?.message ?? prerequisiteError?.message ?? taxonomyError?.message}`);
     const states = z.array(stateRowSchema).safeParse(stateData as unknown);
     const logs = z.array(reviewLogRowSchema).safeParse(logData as unknown);
     const prerequisites = z.array(prerequisiteRowSchema).safeParse(prerequisiteData as unknown);
-    if (!states.success || !logs.success || !prerequisites.success) throw new Error("復習履歴の形式が不正です");
+    const taxonomyAssignments = z.array(taxonomyAssignmentRowSchema).safeParse(taxonomyData as unknown);
+    if (!states.success || !logs.success || !prerequisites.success || !taxonomyAssignments.success) throw new Error("復習履歴の形式が不正です");
     const knowledgeById = new Map(knowledge.data.map((row) => [row.id, row]));
     const stateByObjectId = new Map(states.data.map((row) => [row.learning_object_id, mapState(row)]));
     const historyByObjectId = historyByObject(logs.data);
     const prerequisiteIds = new Set(prerequisites.data.map((row) => row.prerequisite_id));
+    const taxonomyByKnowledgeItem = new Map<string, PrescriptionCandidate["medicalTaxonomy"]>();
+    for (const row of taxonomyAssignments.data) {
+      taxonomyByKnowledgeItem.set(row.knowledge_item_id, [
+        ...(taxonomyByKnowledgeItem.get(row.knowledge_item_id) ?? []),
+        {
+          taxonomyVersion: row.term.taxonomy_version,
+          dimension: row.term.dimension,
+          code: row.term.code,
+          assignmentSource: row.assignment_source,
+          reviewStatus: row.review_status,
+        },
+      ]);
+    }
     return objects.data.flatMap((object) => {
       const knowledgeItem = knowledgeById.get(object.knowledge_item_id);
       if (!knowledgeItem) return [];
@@ -266,6 +299,7 @@ export class SupabaseDailyPrescriptionRepository {
         category: knowledgeItem.category, chapter: knowledgeItem.title || "未分類", groundingStatus: object.grounding_status,
         isPrerequisite: prerequisiteIds.has(knowledgeItem.id), state: stateByObjectId.get(object.id) ?? null,
         history: historyByObjectId.get(object.id) ?? { againCount: 0, hardCount: 0, hintCount: 0 },
+        medicalTaxonomy: taxonomyByKnowledgeItem.get(knowledgeItem.id) ?? [],
       }];
     });
   }
@@ -320,6 +354,7 @@ function inputFingerprint(profile: PrescriptionProfile, candidates: readonly Pre
     candidates: [...candidates].sort((left, right) => left.learningObjectId.localeCompare(right.learningObjectId)).map((candidate) => ({
       id: candidate.learningObjectId, knowledgeItemId: candidate.knowledgeItemId, type: candidate.type, importance: candidate.importance,
       category: candidate.category, chapter: candidate.chapter, prerequisite: candidate.isPrerequisite, state: candidate.state, history: candidate.history,
+      medicalTaxonomy: candidate.medicalTaxonomy ?? [],
     })),
   });
   let hash = 2_166_136_261;

@@ -1,4 +1,5 @@
 import { zonedDateKey } from "@/features/review/queue";
+import { medicalTaxonomyPriorityWeight } from "@/features/medical-taxonomy/prescription";
 import {
   DAILY_PRESCRIPTION_ALGORITHM_VERSION,
   type DailyPrescription,
@@ -191,6 +192,9 @@ function describeCandidate(
   const overdueSeconds = dueAt === null ? 0 : Math.max(0, Math.floor((now.getTime() - dueAt.getTime()) / 1000));
   const reasonCodes = reasonCodesFor(candidate, queueType, estimatedSeconds, daysUntilExam, chapterCounts, previousDeferred);
   const state = candidate.state;
+  const taxonomyPriority = candidate.state === null
+    ? medicalTaxonomyPriorityWeight(candidate.medicalTaxonomy ?? [], profile)
+    : { hasEffectiveTaxonomy: false, weight: 0 };
   const score = importanceScore[candidate.importance]
     + (queueType === "overdue_review" ? 10_000 + Math.min(1_000, overdueSeconds / 360) : queueType === "due_review" ? 5_000 : 0)
     + (state?.lapses ?? 0) * 80
@@ -198,7 +202,8 @@ function describeCandidate(
     + candidate.history.hardCount * 20
     + candidate.history.hintCount * 15
     + Math.round((1 - (state?.retrievability ?? 1)) * 100)
-    + categoryWeight(candidate, profile.examType)
+    + taxonomyPriority.weight
+    + (taxonomyPriority.hasEffectiveTaxonomy ? 0 : categoryWeight(candidate, profile.examType))
     + (chapterCounts.get(candidate.chapter) ?? 0) * coverageWeight(profile)
     + (candidate.isPrerequisite ? 18 : 0)
     + generationPreferenceWeight(candidate, profile)

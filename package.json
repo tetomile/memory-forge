@@ -17,7 +17,8 @@
     "verify:p6-03:local": "node scripts/verify-p6-03-local-supabase.mjs",
     "verify:p6-04:local": "node scripts/verify-p6-04-local-supabase.mjs",
     "verify:p6-06:local": "node scripts/verify-p6-06-local-supabase.mjs",
-    "verify:p6-07:local": "node scripts/verify-p6-07-local-supabase.mjs"
+    "verify:p6-07:local": "node scripts/verify-p6-07-local-supabase.mjs",
+    "verify:p6-p1-01:local": "node scripts/verify-p6-p1-01-local-supabase.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",

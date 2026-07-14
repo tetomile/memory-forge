@@ -30,3 +30,5 @@ review state更新、review log追記、session item完了、session集計は`re
 Daily PrescriptionはFSRSの代替schedulerではない。`daily_study_minutes`、試験日、importance、chapter coverage、Again/lapse、回答時間、既存`due_at`を使い、今日の順番・新規導入数・過負荷表示だけを決める。`difficulty`、`stability`、`retrievability`、`due_at`を処方処理で補正・更新しない。
 
 処方から開始したsessionでも、FSRS更新は従来どおり`record_study_review`のrating transactionだけが担う。`study_prescription_items.completed_at`はsession itemがそのRPCを通じて完了した場合だけ同期される。7日forecastの新規分はFSRS未来simulationではなく、既存dueと安全な新規見積りに基づく近似である。
+
+P6-P1-01 taxonomyは医学コースの`state === null`な新規候補のtie-breakerにだけ使う。confirmedまたはsafe deterministic backfillだけを有効とし、rejectedや未確認generation suggestionは無視する。taxonomyはreview state、difficulty、stability、retrievability、due、lapses、rating処理を更新しない。

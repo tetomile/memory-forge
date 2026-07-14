@@ -17,6 +17,7 @@ import {
 import { z } from "zod";
 import { SetupNotice } from "@/components/ui/SetupNotice";
 import { LearningObjectFeedback } from "@/components/learning/LearningObjectFeedback";
+import { MedicalTaxonomyBadges } from "@/components/medical-taxonomy/MedicalTaxonomyBadges";
 import {
   learningObjectStatusSchema,
   learningObjectTypeSchema,
@@ -66,7 +67,7 @@ const detailSchema = z.object({
   is_regeneration_candidate: z.boolean(),
   generated_at: z.string(),
   updated_at: z.string(),
-  knowledge_item: z.object({ title: z.string() }),
+  knowledge_item: z.object({ id: z.uuid(), title: z.string() }),
   source_document: z.object({ filename: z.string() }),
 });
 
@@ -86,7 +87,7 @@ const DETAIL_SELECT: string = `
   source_chunk_ids, grounding_status, grounding_flags, grounding_checked_at,
   grounding_version, status, user_edited, is_regeneration_candidate,
   generated_at, updated_at,
-  knowledge_item:knowledge_items!learning_objects_knowledge_item_id_fkey(title),
+  knowledge_item:knowledge_items!learning_objects_knowledge_item_id_fkey(id, title),
   source_document:documents!learning_objects_source_document_id_fkey(filename)
 `;
 
@@ -232,6 +233,8 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
       </section>
 
       <LearningObjectFeedback objectId={detail.id} sourceContext="question_detail" />
+
+      <MedicalTaxonomyBadges knowledgeItemId={detail.knowledge_item.id} />
 
       <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-3">

@@ -10,6 +10,8 @@ import { dailyPrescriptionReasonLabel } from "@/features/prescription/schema";
 import { productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
 import { DashboardOnboardingCard } from "@/components/onboarding/DashboardOnboardingCard";
+import { MEDICAL_TAXONOMY_VERSION } from "@/features/medical-taxonomy/definitions";
+import { medicalTaxonomyTermSchema } from "@/features/medical-taxonomy/schema";
 
 const errorSchema = z.object({ error: z.string() });
 
@@ -75,6 +77,7 @@ export function DashboardOverview() {
     {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</div> : null}
     <PrimaryAction data={data} busy={busy} onCreatePlan={createPlan} onStartPrescription={startPrescription} onResume={() => router.push("/review")} />
     <DashboardOnboardingCard />
+    {selectedCourse ? <MedicalTaxonomySummaryCard courseId={selectedCourse.id} /> : null}
 
     {data.courses.length > 0 ? <section className="panel p-5 sm:p-6" aria-labelledby="course-switcher-title">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Active courses</p><h2 id="course-switcher-title" className="mt-1 text-xl font-semibold">教材ごとの優先順位</h2></div>{data.courses.length > 1 ? <p className="text-xs text-[var(--muted)]">進行中セッション、期限超過、負荷、試験日、重要な未学習項目の順で提案します。</p> : null}</div>
@@ -95,6 +98,38 @@ export function DashboardOverview() {
     {data.partialErrors.map((item) => <section key={item.block} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert"><p>{item.message}</p><button className="button-secondary mt-3" onClick={() => void load(data.selectedCourseId)}><RefreshCw size={14} /> {item.block} を再試行</button></section>)}
   </div>;
 }
+
+const taxonomySummaryResponseSchema = z.object({
+  taxonomyVersion: z.literal(MEDICAL_TAXONOMY_VERSION),
+  terms: z.array(medicalTaxonomyTermSchema),
+  summary: z.object({
+    classifiedCount: z.number().int().nonnegative(), unclassifiedCount: z.number().int().nonnegative(),
+    suggestedPendingCount: z.number().int().nonnegative(),
+    organSystemCounts: z.record(z.string(), z.number().int().nonnegative()),
+    knowledgeKindCounts: z.record(z.string(), z.number().int().nonnegative()),
+  }).nullable(),
+});
+
+function MedicalTaxonomySummaryCard({ courseId }: { courseId: string }) {
+  const [summary, setSummary] = useState<z.infer<typeof taxonomySummaryResponseSchema> | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/api/medical-taxonomy?courseId=${encodeURIComponent(courseId)}`, { signal: controller.signal })
+      .then(async (response) => response.ok ? response.json() as Promise<unknown> : null)
+      .then((value) => {
+        const parsed = taxonomySummaryResponseSchema.safeParse(value);
+        setSummary(parsed.success ? parsed.data : null);
+      }).catch(() => setSummary(null));
+    return () => controller.abort();
+  }, [courseId]);
+  if (!summary?.summary) return null;
+  const labelByCode = new Map(summary.terms.map((term) => [term.code, term.labelJa]));
+  const top = (counts: Record<string, number>) => Object.entries(counts).sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0])).slice(0, 5);
+  return <section className="panel p-5 sm:p-6" aria-labelledby="medical-taxonomy-summary-title"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">Medical taxonomy</p><h2 id="medical-taxonomy-summary-title" className="mt-1 text-xl font-semibold">医学分類の内訳</h2><p className="mt-1 text-xs text-[var(--muted)]">内容の分類状況です。習熟度や達成率ではありません。</p></div><Link className="button-secondary text-xs" href={`/knowledge?courseId=${courseId}`}>分類を確認</Link></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><Metric label="分類済み" value={summary.summary.classifiedCount} /><Metric label="未分類" value={summary.summary.unclassifiedCount} /><Metric label="提案の確認待ち" value={summary.summary.suggestedPendingCount} /></div><div className="mt-4 grid gap-4 md:grid-cols-2"><TaxonomyCountList title="臓器系統" rows={top(summary.summary.organSystemCounts)} labelByCode={labelByCode} /><TaxonomyCountList title="知識の種類" rows={top(summary.summary.knowledgeKindCounts)} labelByCode={labelByCode} /></div></section>;
+}
+
+function Metric({ label, value }: { label: string; value: number }) { return <div className="rounded-xl bg-[var(--paper-deep)] p-3"><p className="text-xs text-[var(--muted)]">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></div>; }
+function TaxonomyCountList({ title, rows, labelByCode }: { title: string; rows: readonly [string, number][]; labelByCode: ReadonlyMap<string, string> }) { return <div className="rounded-xl border border-[var(--line)] p-3"><p className="text-xs font-semibold">{title}</p><div className="mt-2 flex flex-wrap gap-2">{rows.length ? rows.map(([code, count]) => <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px]" key={code}>{labelByCode.get(code) ?? code} · {count}</span>) : <span className="text-xs text-[var(--muted)]">分類なし</span>}</div></div>; }
 
 function PrimaryAction({ data, busy, onCreatePlan, onStartPrescription, onResume }: { data: ActionableDashboard; busy: boolean; onCreatePlan: (courseId: string) => Promise<void>; onStartPrescription: (id: string) => Promise<void>; onResume: () => void }) {
   const action = data.primaryAction;

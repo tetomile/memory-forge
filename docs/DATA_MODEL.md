@@ -15,6 +15,7 @@ documents 1─N processing_jobs
 processing_jobs 1─N knowledge_extraction_batches 1─N knowledge_items
 knowledge_items N─N duplicate/contradiction candidates
 auth.users 1─N product_events (optional entity references use SET NULL)
+medical_taxonomy_terms 1─N knowledge_item_taxonomy_assignments N─1 knowledge_items
 ```
 
 Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_item_sources`で正規化する。Learning Objectは単一の主文書・ページ・抜粋に加え、`source_chunk_ids`で複数根拠を保持する。
@@ -50,3 +51,5 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。
 
 `user_onboarding_states` is one row per user and contains only version, selected path, last UX step, owner sample Course, and start/dismiss/resume/completion timestamps. It does not duplicate Activation conditions. `courses.sample_version` has an owner/version uniqueness constraint; the sample uses normal Course cascade and RLS semantics.
+
+P6-P1-01 adds a read-only `medical_taxonomy_terms` registry keyed by `(taxonomy_version, dimension, code)` and an owner-scoped `knowledge_item_taxonomy_assignments` join. Assignments store role, source, review status, confidence, and classifier version but do not copy PDF text, excerpts, prompts, answers, or FSRS state. The dimension is denormalized and trigger-validated solely to enforce effective-primary uniqueness. Generic Knowledge Items may have zero assignments.

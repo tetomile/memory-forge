@@ -119,3 +119,7 @@ P6-06 uses only first-party Supabase Product Events. They are observations for f
 ## D-029 — Onboarding is UX state; Activation is domain state
 
 P6-07 stores only path, last displayed step, sample choice and dismiss/resume/version context. It never mirrors the five Activation conditions. Completion is set only after P6-06 derives Activation from Course/profile, document/job, approved-grounded objects and valid review logs. The prepared demo is original educational-only, non-clinical material cloned into ordinary owner-owned records rather than shared rows.
+
+## D-030 — Medical taxonomy is versioned metadata, not the generic model or a mastery score
+
+`medical-v1`を医学courseへ加算し、generic category、PDF provenance、Grounding、FSRSを置き換えない。明確なlegacy mappingだけを決定論的にbackfillし、曖昧な対応はsuggested、未知は未分類とする。confirmed user decisionは再処理で上書きしない。医学taxonomyは新規問題選定の控えめなtie-breakerには使えるが、dueやFSRS内部値、習熟度を変更・推定しない。

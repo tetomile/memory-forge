@@ -41,6 +41,11 @@ export const productEventNames = [
   "onboarding_dismissed",
   "sample_course_created",
   "onboarding_completed",
+  "medical_taxonomy_viewed",
+  "medical_taxonomy_assignment_added",
+  "medical_taxonomy_assignment_confirmed",
+  "medical_taxonomy_assignment_rejected",
+  "medical_taxonomy_filter_applied",
 ] as const;
 
 export const productEventNameSchema = z.enum(productEventNames);
@@ -109,6 +114,12 @@ export const productEventPropertyKeys = [
   "step",
   "sample_version",
   "completed_milestone_count",
+  "taxonomy_version",
+  "dimension",
+  "term_code",
+  "assignment_source",
+  "review_status",
+  "filter_count",
 ] as const;
 export type ProductEventPropertyKey = (typeof productEventPropertyKeys)[number];
 export type ProductEventProperties = Record<string, z.infer<typeof primitivePropertySchema>>;
@@ -155,6 +166,11 @@ const propertyAllowlistByEvent: Record<ProductEventName, ReadonlySet<string>> = 
   onboarding_dismissed: new Set(["onboarding_version", "step"]),
   sample_course_created: new Set(["sample_version"]),
   onboarding_completed: new Set(["onboarding_version", "completed_milestone_count"]),
+  medical_taxonomy_viewed: new Set(["taxonomy_version"]),
+  medical_taxonomy_assignment_added: new Set(["taxonomy_version", "dimension", "term_code", "assignment_source", "review_status"]),
+  medical_taxonomy_assignment_confirmed: new Set(["taxonomy_version", "dimension", "term_code", "assignment_source", "review_status"]),
+  medical_taxonomy_assignment_rejected: new Set(["taxonomy_version", "dimension", "term_code", "assignment_source", "review_status"]),
+  medical_taxonomy_filter_applied: new Set(["taxonomy_version", "dimension", "term_code", "review_status", "filter_count"]),
 };
 
 const forbiddenKeyPattern = /(email|e-mail|name|pdf|file|path|url|excerpt|content|prompt|answer|comment|goal|token|secret|key|ip|agent|device_id|cookie|fingerprint|text|body)/i;

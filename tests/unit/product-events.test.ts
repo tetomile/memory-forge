@@ -32,6 +32,8 @@ describe("privacy-safe Product Event schema", () => {
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "document_upload_started", properties: { duration_ms: 100 } })).success).toBe(false);
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "onboarding_path_selected", properties: { onboarding_version: 1, selected_path: "sample_course" } })).success).toBe(true);
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "sample_course_created", properties: { sample_version: 1, count: 13 } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "medical_taxonomy_assignment_added", properties: { taxonomy_version: "medical-v1", dimension: "knowledge_kind", term_code: "definition", assignment_source: "user", review_status: "confirmed" } })).success).toBe(true);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "medical_taxonomy_viewed", properties: { taxonomy_version: "medical-v1", source_excerpt: "forbidden" } })).success).toBe(false);
   });
 
   it("rejects nested data, payloads, PII-like keys, URLs, and free text", () => {

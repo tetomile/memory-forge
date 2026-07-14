@@ -26,6 +26,7 @@ const reservationSchema = z.array(z.object({ course_id: z.uuid(), created: z.boo
 const documentIdSchema = z.object({ id: z.uuid(), storage_path: z.string() });
 const registeredDocumentSchema = z.array(z.object({ document_id: z.uuid(), job_id: z.uuid() })).length(1);
 const objectIdSchema = z.object({ id: z.uuid(), grounding_status: z.string() });
+const sampleKnowledgeRowSchema = z.object({ id: z.uuid(), provider_item_key: z.string() });
 
 export type OnboardingSnapshot = {
   state: OnboardingState | null;
@@ -136,7 +137,10 @@ export async function ensureSampleCourse(input: {
   if (!parsedObjects.success) throw new Error("サンプル問題の形式が不正です");
   const ready = parsedObjects.data.length === sampleCourseTemplate.items.length
     && parsedObjects.data.every((object) => object.grounding_status === "grounded");
-  if (ready) return { courseId, documentId, created: false };
+  if (ready) {
+    await ensureSampleMedicalTaxonomy(input.supabase, courseId);
+    return { courseId, documentId, created: false };
+  }
 
   const { error: deleteKnowledgeError } = await input.supabase.from("knowledge_items").delete().eq("course_id", courseId);
   if (deleteKnowledgeError) throw new Error("不完全なサンプル教材を再準備できませんでした");
@@ -188,7 +192,37 @@ export async function ensureSampleCourse(input: {
     const { error: groundingError } = await input.supabase.rpc("revalidate_learning_object_grounding", { p_learning_object_id: object.id });
     if (groundingError) throw new Error("サンプル問題の根拠を確認できませんでした");
   }
+  await ensureSampleMedicalTaxonomy(input.supabase, courseId);
   return { courseId, documentId, created };
+}
+
+async function ensureSampleMedicalTaxonomy(supabase: SupabaseClient, courseId: string): Promise<void> {
+  const { data, error } = await supabase.from("knowledge_items")
+    .select("id, provider_item_key").eq("course_id", courseId);
+  if (error) throw new Error("サンプル教材の医学分類を確認できませんでした");
+  const parsed = z.array(sampleKnowledgeRowSchema).safeParse(data as unknown);
+  if (!parsed.success) throw new Error("サンプル教材の医学分類対応が不正です");
+  const itemByKey = new Map(sampleCourseTemplate.items.map((item) => [item.key, item]));
+  for (const row of parsed.data) {
+    const item = itemByKey.get(row.provider_item_key);
+    if (!item) continue;
+    const assignments = [
+      { dimension: "discipline", code: sampleCourseTemplate.taxonomy.discipline, role: "primary" },
+      { dimension: "organ_system", code: sampleCourseTemplate.taxonomy.primaryOrganSystem, role: "primary" },
+      { dimension: "knowledge_kind", code: item.taxonomy.knowledgeKind, role: "primary" },
+      { dimension: "clinical_task", code: item.taxonomy.clinicalTask, role: "primary" },
+      { dimension: "exam_relevance", code: sampleCourseTemplate.taxonomy.examRelevance, role: "secondary" },
+    ] as const;
+    for (const assignment of assignments) {
+      const { error: assignmentError } = await supabase.rpc("assign_own_sample_medical_taxonomy", {
+        p_knowledge_item_id: row.id,
+        p_dimension: assignment.dimension,
+        p_code: assignment.code,
+        p_assignment_role: assignment.role,
+      });
+      if (assignmentError) throw new Error("サンプル教材の医学分類を保存できませんでした");
+    }
+  }
 }
 
 function mapState(value: unknown): OnboardingState | null {

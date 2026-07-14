@@ -105,7 +105,7 @@ Phase 6のP0/P1/P2は[ROADMAP_V2.md](ROADMAP_V2.md)および[PHASE6_SPEC.md](PHA
 - [x] profile/review/object入力fingerprintを持つsnapshot、profile version変更時の再生成、処方限定study session、rating後の完了同期を実装する。
 - [x] owner-only RLS、認可済みRPC、foreign course/object/profile-version/user-id偽装拒否、fresh local Migration、実2-user検証、Unit/Integration/Migration testを追加する。
 
-P6-06 Product Events is implemented below. P6-07 beta onboarding/sample course remains unimplemented, so Phase 6 P0全体は未完了である。
+Historical P6-04 record: at that point P6-07 was unimplemented. P6-07 is now implemented and Phase 6 P0 is complete as recorded below.
 # P6-05 Actionable Dashboard acceptance record
 
 - [x] Primary Action prioritizes an active session, an existing prescription, plan creation, approval, and PDF upload without mock data.
@@ -129,3 +129,14 @@ P6-06 Product Events is implemented below. P6-07 beta onboarding/sample course r
 - [x] Own PDF uses existing upload/process/approval/FSRS paths; the prepared demo is original, private per user, page-preserving, 13-item, approved and deterministically grounded.
 - [x] Fresh migration plus local two-user RLS/RPC/Storage/idempotency/Activation/TTFV verification passed; browser runner is intentionally out of scope and has a manual procedure.
 - [x] Phase 6 P0 is complete.
+
+### P6-P1-01 — Medical Knowledge Taxonomy
+
+- [x] `medical-v1` has exactly 63 active terms across five typed dimensions, with TypeScript/SQL seed consistency.
+- [x] Registry is client-read-only; owner assignment mutation is RPC-only with active-term, medicine-course, role, and primary constraints.
+- [x] Safe category backfill is medical-only, idempotent, and preserves user/confirmed/rejected decisions. Generic courses may remain unclassified.
+- [x] All 13 Sample Course Knowledge Items persist five confirmed `sample_template` assignments.
+- [x] Knowledge list/detail/problem confirmation display Japanese labels, source/status; users can confirm/reject/add/replace/add secondary/delete and filter with same-axis OR/cross-axis AND/unclassified.
+- [x] Dashboard shows classification coverage without calling it mastery. Daily Prescription changes only medical new-item tie-breaking and preserves due/FSRS/generic behavior.
+- [x] Product Events contain only version/dimension/code/source/status/filter count and fail independently from domain writes.
+- [x] Fresh reset, local two-user RLS/RPC/inactive-term/primary/event tests, Unit/Integration/Migration tests, and quality gates are recorded in [P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md).

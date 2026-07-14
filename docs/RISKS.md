@@ -24,3 +24,5 @@
 The Phase 2–5 controls documented in [SECURITY.md](SECURITY.md) are implemented where stated. The Phase 6+ mitigations in this register are planned until implemented and verified.
 
 P6-07 mitigation: the demo is repository-authored and labelled prepared educational material, excludes patient data and clinical decisions, and is copied into the same private owner path/RLS model as normal courses. Remaining release risk: no browser E2E runner; responsive/accessibility traversal is a documented manual check.
+
+P6-P1-01 mitigation: taxonomy is versioned, user-reviewable metadata and not clinical advice, a correctness verdict, or mastery. Unknown legacy categories remain unclassified; rejected assignments are ineffective; user confirmation is not overwritten. Remaining risk: `medical-v1` labels and exam priorities require beta feedback and future expert review before broader medical coverage claims.

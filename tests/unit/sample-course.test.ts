@@ -8,6 +8,7 @@ describe("versioned safe sample course", () => {
     expect(sampleCourseTemplateSchema.safeParse(sampleCourseTemplate).success).toBe(true);
     expect(sampleCourseTemplate.pages).toHaveLength(3);
     expect(sampleCourseTemplate.items.length).toBeGreaterThanOrEqual(12);
+    expect(sampleCourseTemplate.taxonomy).toEqual({ version: "medical-v1", discipline: "physiology", primaryOrganSystem: "cardiovascular", examRelevance: "cbt" });
     expect(new Set(sampleCourseTemplate.items.map((item) => item.prompt)).size).toBe(sampleCourseTemplate.items.length);
     for (const item of sampleCourseTemplate.items) {
       const page = sampleCourseTemplate.pages.find((candidate) => candidate.page === item.page);
@@ -15,6 +16,8 @@ describe("versioned safe sample course", () => {
       expect(item.answer.length).toBeGreaterThan(1);
       expect(item.prompt.replace("{{blank}}", "")).not.toContain(item.answer);
       expect(item.prompt).not.toMatch(/https?:\/\/|api[_ -]?key|token|患者|症例/u);
+      expect(item.taxonomy.knowledgeKind.length).toBeGreaterThan(0);
+      expect(item.taxonomy.clinicalTask.length).toBeGreaterThan(0);
     }
   });
 

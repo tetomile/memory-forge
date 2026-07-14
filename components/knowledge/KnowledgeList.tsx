@@ -17,6 +17,21 @@ import {
 import { z } from "zod";
 import { SetupNotice } from "@/components/ui/SetupNotice";
 import {
+  MEDICAL_TAXONOMY_VERSION,
+  medicalTaxonomyDimensionLabels,
+} from "@/features/medical-taxonomy/definitions";
+import { matchesMedicalTaxonomyFilter } from "@/features/medical-taxonomy/filter";
+import {
+  knowledgeItemTaxonomyAssignmentSchema,
+  medicalTaxonomyFilterSchema,
+  medicalTaxonomyTermSchema,
+  type KnowledgeItemTaxonomyAssignment,
+  type MedicalTaxonomyFilter,
+  type MedicalTaxonomyTerm,
+} from "@/features/medical-taxonomy/schema";
+import { productEventIdempotencyKey } from "@/features/product-events/schema";
+import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
+import {
   knowledgeCategorySchema,
   knowledgeHierarchyLevelSchema,
   knowledgeImportanceSchema,
@@ -94,6 +109,13 @@ const candidateSchema = z.object({
   review_status: z.enum(["pending", "confirmed", "rejected"]),
 });
 
+const taxonomyResponseSchema = z.object({
+  taxonomyVersion: z.literal(MEDICAL_TAXONOMY_VERSION),
+  terms: z.array(medicalTaxonomyTermSchema),
+  assignments: z.array(knowledgeItemTaxonomyAssignmentSchema),
+  summary: z.unknown().nullable(),
+});
+
 type CourseRow = z.infer<typeof courseSchema>;
 type KnowledgeItemRow = z.infer<typeof itemSchema>;
 type CandidateRow = z.infer<typeof candidateSchema>;
@@ -127,6 +149,9 @@ export function KnowledgeList() {
   const [courseFilter, setCourseFilter] = useState("all");
   const [chapterFilter, setChapterFilter] = useState("all");
   const [themeFilter, setThemeFilter] = useState("all");
+  const [taxonomyTerms, setTaxonomyTerms] = useState<MedicalTaxonomyTerm[]>([]);
+  const [taxonomyAssignments, setTaxonomyAssignments] = useState<KnowledgeItemTaxonomyAssignment[]>([]);
+  const [taxonomyFilter, setTaxonomyFilter] = useState<MedicalTaxonomyFilter>(() => medicalTaxonomyFilterSchema.parse({}));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -141,7 +166,7 @@ export function KnowledgeList() {
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    const [courseResult, candidateResult] = await Promise.all([
+    const [courseResult, candidateResult, taxonomyResult] = await Promise.all([
       supabase
         .from("courses")
         .select(COURSE_KNOWLEDGE_SELECT)
@@ -150,6 +175,10 @@ export function KnowledgeList() {
         .from("knowledge_item_candidate_links")
         .select("id, course_id, item_a_id, item_b_id, kind, similarity_score, rationale, review_status")
         .eq("review_status", "pending"),
+      fetch("/api/medical-taxonomy").then(async (response) => {
+        if (!response.ok) throw new Error("医学分類を読み込めませんでした");
+        return response.json() as Promise<unknown>;
+      }),
     ]);
     if (courseResult.error) {
       setError(`Knowledge Itemを読み込めませんでした: ${courseResult.error.message}`);
@@ -163,7 +192,8 @@ export function KnowledgeList() {
     }
     const parsedCourses = z.array(courseSchema).safeParse(courseResult.data as unknown);
     const parsedCandidates = z.array(candidateSchema).safeParse(candidateResult.data as unknown);
-    if (!parsedCourses.success || !parsedCandidates.success) {
+    const parsedTaxonomy = taxonomyResponseSchema.safeParse(taxonomyResult);
+    if (!parsedCourses.success || !parsedCandidates.success || !parsedTaxonomy.success) {
       setError("Phase 3データの形式が不正です。最新マイグレーションを確認してください");
       setLoading(false);
       return;
@@ -173,6 +203,8 @@ export function KnowledgeList() {
       knowledge_items: course.knowledge_items.filter((item) => item.status !== "deleted"),
     })));
     setCandidates(parsedCandidates.data);
+    setTaxonomyTerms(parsedTaxonomy.data.terms);
+    setTaxonomyAssignments(parsedTaxonomy.data.assignments);
     setError(null);
     setLoading(false);
   }, [supabase]);
@@ -204,8 +236,14 @@ export function KnowledgeList() {
   const visibleItems = allItems.filter((item) =>
     (courseFilter === "all" || item.course_id === courseFilter)
     && (chapterFilter === "all" || isWithinHierarchy(item, chapterFilter, itemById))
-    && (themeFilter === "all" || isWithinHierarchy(item, themeFilter, itemById)),
+    && (themeFilter === "all" || isWithinHierarchy(item, themeFilter, itemById))
+    && matchesMedicalTaxonomyFilter(item.id, taxonomyAssignments, taxonomyFilter),
   );
+
+  const visibleCourseItemIds = new Set(allItems.filter((item) => courseFilter === "all" || item.course_id === courseFilter).map((item) => item.id));
+  const visibleCourseAssignments = taxonomyAssignments.filter((assignment) => visibleCourseItemIds.has(assignment.knowledgeItemId));
+  const classifiedCount = new Set(visibleCourseAssignments.filter((assignment) => assignment.reviewStatus !== "rejected").map((assignment) => assignment.knowledgeItemId)).size;
+  const suggestedPendingCount = visibleCourseAssignments.filter((assignment) => assignment.reviewStatus === "suggested").length;
 
   async function generate(documentId: string) {
     setBusyId(documentId);
@@ -256,6 +294,34 @@ export function KnowledgeList() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function mutateTaxonomy(body: Record<string, unknown>, busyKey: string) {
+    setBusyId(busyKey);
+    setError(null);
+    try {
+      const response = await fetch("/api/medical-taxonomy", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "医学分類を更新できませんでした");
+      await load();
+    } catch (taxonomyError: unknown) {
+      setError(taxonomyError instanceof Error ? taxonomyError.message : "医学分類を更新できませんでした");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function updateTaxonomyFilter(patch: Partial<MedicalTaxonomyFilter>) {
+    const next = { ...taxonomyFilter, ...patch };
+    setTaxonomyFilter(next);
+    const filterCount = next.organSystem.length + next.knowledgeKind.length + next.clinicalTask.length + next.reviewStatus.length + (next.unclassified ? 1 : 0);
+    trackClientProductEventBestEffort({
+      eventName: "medical_taxonomy_filter_applied", eventVersion: 1, routeKey: "learning_object_list", entityIds: {},
+      idempotencyKey: productEventIdempotencyKey("medical_taxonomy_filter_applied", `${Date.now()}:${filterCount}`),
+      properties: { taxonomy_version: MEDICAL_TAXONOMY_VERSION, filter_count: filterCount },
+    });
   }
 
   if (!supabase) return <SetupNotice />;
@@ -323,6 +389,20 @@ export function KnowledgeList() {
           <FilterSelect label="章" value={chapterFilter} onChange={(value) => { setChapterFilter(value); setThemeFilter("all"); }} options={chapters.map((item) => ({ value: item.id, label: item.title }))} />
           <FilterSelect label="テーマ" value={themeFilter} onChange={setThemeFilter} options={themes.map((item) => ({ value: item.id, label: item.title }))} />
         </div>
+        <div className="mt-5 rounded-xl border border-[var(--line)] bg-white/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-sm font-semibold">医学分類 · {MEDICAL_TAXONOMY_VERSION}</p><p className="mt-1 text-[11px] text-[var(--muted)]">分類済み {classifiedCount} · 未分類 {Math.max(0, visibleCourseItemIds.size - classifiedCount)} · 確認待ち {suggestedPendingCount}</p></div>
+            <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busyId === "taxonomy-backfill"} onClick={() => void mutateTaxonomy({ action: "backfill" }, "taxonomy-backfill")}><RefreshCw size={14} />既存categoryから安全に分類</button>
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-4">
+            <TaxonomyMultiSelect label="臓器系統" terms={taxonomyTerms.filter((term) => term.dimension === "organ_system")} value={taxonomyFilter.organSystem} onChange={(value) => updateTaxonomyFilter({ organSystem: value })} />
+            <TaxonomyMultiSelect label="知識の種類" terms={taxonomyTerms.filter((term) => term.dimension === "knowledge_kind")} value={taxonomyFilter.knowledgeKind} onChange={(value) => updateTaxonomyFilter({ knowledgeKind: value })} />
+            <TaxonomyMultiSelect label="臨床タスク" terms={taxonomyTerms.filter((term) => term.dimension === "clinical_task")} value={taxonomyFilter.clinicalTask} onChange={(value) => updateTaxonomyFilter({ clinicalTask: value })} />
+            <label className="space-y-1.5"><span className="form-label">確認状態</span><select multiple className="form-input min-h-24" value={taxonomyFilter.reviewStatus} onChange={(event) => updateTaxonomyFilter({ reviewStatus: [...event.currentTarget.selectedOptions].map((option) => option.value as "suggested" | "confirmed" | "rejected") })}><option value="suggested">提案</option><option value="confirmed">確認済み</option><option value="rejected">却下</option></select></label>
+          </div>
+          <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={taxonomyFilter.unclassified} onChange={(event) => updateTaxonomyFilter({ unclassified: event.target.checked })} />未分類だけ表示</label>
+          <p className="mt-2 text-[10px] text-[var(--faint)]">同じ軸の複数選択はOR、異なる軸はANDです。分類は習熟度を表しません。</p>
+        </div>
       </section>
 
       {visibleItems.length === 0 ? (
@@ -348,6 +428,13 @@ export function KnowledgeList() {
                     <h3 className="mt-3 text-lg font-semibold tracking-[-.025em]">{item.title}</h3>
                     {parent && <p className="mt-1 text-[11px] text-[var(--muted)]">親: {parent.title}</p>}
                     <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{item.description}</p>
+                    <KnowledgeTaxonomyEditor
+                      itemId={item.id}
+                      terms={taxonomyTerms}
+                      assignments={taxonomyAssignments.filter((assignment) => assignment.knowledgeItemId === item.id)}
+                      busy={busyId === `taxonomy:${item.id}`}
+                      onMutate={(body) => mutateTaxonomy(body, `taxonomy:${item.id}`)}
+                    />
                     <div className="mt-4 rounded-xl border border-[var(--line)] bg-white/55 p-4">
                       <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--accent-deep)]">{item.source_document.filename} · p.{pageLabel(item)}</p>
                       <blockquote className="mt-2 text-xs leading-6 text-[var(--ink)]">{item.source_excerpt}</blockquote>
@@ -389,6 +476,53 @@ export function KnowledgeList() {
       )}
     </div>
   );
+}
+
+function TaxonomyMultiSelect({ label, terms, value, onChange }: {
+  label: string;
+  terms: readonly MedicalTaxonomyTerm[];
+  value: readonly string[];
+  onChange: (value: string[]) => void;
+}) {
+  return <label className="space-y-1.5"><span className="form-label">{label}</span><select multiple className="form-input min-h-24" value={[...value]} onChange={(event) => onChange([...event.currentTarget.selectedOptions].map((option) => option.value))}>{terms.map((term) => <option key={term.id} value={term.code}>{term.labelJa}</option>)}</select></label>;
+}
+
+function KnowledgeTaxonomyEditor({ itemId, terms, assignments, busy, onMutate }: {
+  itemId: string;
+  terms: readonly MedicalTaxonomyTerm[];
+  assignments: readonly KnowledgeItemTaxonomyAssignment[];
+  busy: boolean;
+  onMutate: (body: Record<string, unknown>) => Promise<void>;
+}) {
+  const [selectedTermId, setSelectedTermId] = useState("");
+  const [organRole, setOrganRole] = useState<"primary" | "secondary">("primary");
+  const selectedTerm = terms.find((term) => term.id === selectedTermId);
+  const role = selectedTerm?.dimension === "exam_relevance" ? "secondary"
+    : selectedTerm?.dimension === "organ_system" ? organRole : "primary";
+  return (
+    <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--paper-deep)]/45 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">医学分類</p><span className="text-[10px] text-[var(--faint)]">{MEDICAL_TAXONOMY_VERSION}</span></div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {Object.entries(medicalTaxonomyDimensionLabels).map(([dimension, label]) => {
+          const dimensionAssignments = assignments.filter((assignment) => assignment.term.dimension === dimension);
+          return <div className="rounded-lg bg-white/70 p-2.5" key={dimension}><p className="text-[10px] font-semibold text-[var(--muted)]">{label}</p><div className="mt-1.5 space-y-1">{dimensionAssignments.length === 0 ? <span className="text-[10px] text-[var(--faint)]">未分類</span> : dimensionAssignments.map((assignment) => <div key={assignment.id}><span className={`inline-flex rounded-full px-2 py-1 text-[10px] ${assignment.reviewStatus === "confirmed" ? "bg-emerald-100 text-emerald-800" : assignment.reviewStatus === "rejected" ? "bg-slate-100 text-slate-500 line-through" : "bg-amber-100 text-amber-900"}`}>{assignment.term.labelJa}</span><p className="mt-1 text-[9px] text-[var(--faint)]">{assignment.assignmentRole === "primary" ? "主分類" : "副分類"} · {taxonomyReviewLabel(assignment.reviewStatus)} · {taxonomySourceLabel(assignment.assignmentSource)}</p>{assignment.reviewStatus === "suggested" && <span className="mt-1 flex gap-1"><button className="text-[10px] underline" disabled={busy} type="button" onClick={() => void onMutate({ action: "confirm", assignmentId: assignment.id })}>確認</button><button className="text-[10px] underline" disabled={busy} type="button" onClick={() => void onMutate({ action: "reject", assignmentId: assignment.id })}>却下</button></span>}<button className="mt-1 text-[10px] text-red-700 underline" disabled={busy} type="button" onClick={() => void onMutate({ action: "delete", assignmentId: assignment.id })}>削除</button></div>)}</div></div>;
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="min-w-56 flex-1 space-y-1"><span className="form-label">分類を追加</span><select className="form-input" value={selectedTermId} onChange={(event) => setSelectedTermId(event.target.value)}><option value="">用語を選択</option>{Object.entries(medicalTaxonomyDimensionLabels).map(([dimension, label]) => <optgroup key={dimension} label={label}>{terms.filter((term) => term.dimension === dimension).map((term) => <option key={term.id} value={term.id}>{term.labelJa}</option>)}</optgroup>)}</select></label>
+        {selectedTerm?.dimension === "organ_system" && <label className="space-y-1"><span className="form-label">役割</span><select className="form-input" value={organRole} onChange={(event) => setOrganRole(event.target.value === "secondary" ? "secondary" : "primary")}><option value="primary">主分類（置換）</option><option value="secondary">副分類（追加）</option></select></label>}
+        <button className="button-secondary min-h-10 px-3 text-xs" type="button" disabled={busy || !selectedTerm} onClick={() => selectedTerm && void onMutate({ action: "add", knowledgeItemId: itemId, taxonomyTermId: selectedTerm.id, assignmentRole: role, replacePrimary: role === "primary" })}>追加</button>
+      </div>
+    </div>
+  );
+}
+
+function taxonomyReviewLabel(status: KnowledgeItemTaxonomyAssignment["reviewStatus"]): string {
+  return { suggested: "提案", confirmed: "確認済み", rejected: "却下" }[status];
+}
+
+function taxonomySourceLabel(source: KnowledgeItemTaxonomyAssignment["assignmentSource"]): string {
+  return { deterministic_backfill: "既存category", generation: "生成", user: "ユーザー", sample_template: "サンプル" }[source];
 }
 
 function FilterSelect({ label, value, onChange, options }: {

@@ -256,3 +256,11 @@ Do not require all settings up front.
 - `user_onboarding_states` stores only version/path/last UX step/sample course/dismiss-resume-completion timestamps. RPCs use `auth.uid()` and fixed search paths; completion is reconciled from Activation only.
 
 **P6-07 status: implemented and locally verified. Phase 6 P0 is complete after its cross-ticket local verification.**
+
+## P6-P1-01 Medical Knowledge Taxonomy — implemented 2026-07-14
+
+`medical-v1`を医学コースだけへ加算する。5軸63用語のread-only registryとowner-scoped assignmentを持ち、既存generic categoryとPDF provenanceを置き換えない。manual確認はsuggestedより優先し、rejectedは無効、active primaryはdiscipline/organ system/knowledge kind/clinical taskで1件、organ secondaryとexam relevanceは複数を許す。
+
+既存categoryの決定論的backfill、13件Sample Courseのversioned分類、Knowledge Item一覧/問題詳細/Dashboard summary、AND/OR filter、privacy-safe Product Events、医学新規問題のexam-aware tie-breakerを実装した。due/overdue/FSRS、generic course、新問題形式、LLM自動分類、Generation Router、prompt/model完全versioningは変更していない。検証は[P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md)を正とする。
+
+**P6-P1-01 status: implemented and locally verified. Next: P6-P1-02 Question-type Router.**

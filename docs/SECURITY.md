@@ -100,4 +100,11 @@ P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedback、
 
 ## P6-07 controls
 
+## P6-P1-01 medical taxonomy controls
+
+- Registry rows are authenticated-select/active-only. Browser mutation is revoked; only server-held service role may administer lifecycle state.
+- Assignment table exposes owner-only select. All mutation uses `auth.uid()` fixed-search-path RPCs that re-check Knowledge Item/course ownership, `learning_mode = medicine`, active `medical-v1` term, role rules, and primary uniqueness.
+- RPCs accept no user ID. Cross-user Knowledge Item/assignment/course IDs, direct forged inserts, inactive terms, and unrequested primary replacement are rejected and covered by local two-user tests.
+- Assignments and Product Events store only taxonomy metadata. PDF text, excerpt, prompt, answer, learner response, patient data, credentials, and Storage paths are not copied.
+
 Onboarding state has owner-only select and no direct authenticated mutation grant. Its state/reservation/reconciliation RPCs use `auth.uid()`, `search_path = ''`, no user ID argument, and reject foreign or non-sample Course links. The sample route accepts only the SHA-256 verified repository template, writes through the caller-scoped client to the existing private owner Storage path, and never exposes a service-role key. Two-user local verification covers state, Course, Document, Learning Object, Storage, and foreign event/RPC denial.

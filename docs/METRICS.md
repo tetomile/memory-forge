@@ -119,3 +119,7 @@ P6-06 connects `study_prescription_viewed`, `study_prescription_started`, `study
 The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. P6-06 adds bounded view/click observations through an authenticated Route Handler, but copies no raw learning content.
 
 P6-07 adds typed onboarding/sample events. Only onboarding/sample versions, selected path, typed step, duration, and completed-milestone count are permitted; names, paths, content, prompts, answers, goals and identifiers remain prohibited. TTFV remains the first valid P6-06 recall, not an onboarding timer.
+
+## P6-P1-01 taxonomy observations
+
+Implemented events are `medical_taxonomy_viewed`, `medical_taxonomy_assignment_added`, `medical_taxonomy_assignment_confirmed`, `medical_taxonomy_assignment_rejected`, and `medical_taxonomy_filter_applied`. The only properties are taxonomy version, dimension, term code, assignment source, review status, and filter count. Domain assignments—not Product Events—are the source of truth. Classified/unclassified and dimension counts describe coverage, never mastery or learning outcome.

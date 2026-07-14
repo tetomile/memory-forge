@@ -35,6 +35,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713170000_phase6_daily_prescriptions.sql",
       "20260713180000_phase6_product_events.sql",
       "20260713190000_phase6_activation_onboarding.sql",
+      "20260714200000_phase6_medical_taxonomy.sql",
     ]);
   });
 
@@ -183,5 +184,23 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("create or replace function public.reserve_own_sample_course()");
     expect(phase6).toContain("pg_advisory_xact_lock");
     expect(phase6).toContain("grant execute on function public.reserve_own_sample_course() to authenticated");
+  });
+
+  it("keeps P6-P1-01 taxonomy registry immutable and assignments owner-scoped through fixed-path RPCs", () => {
+    const phase6 = migration("20260714200000_phase6_medical_taxonomy.sql");
+    expect(phase6).toContain("create table public.medical_taxonomy_terms");
+    expect(phase6).toContain("unique (taxonomy_version, dimension, code)");
+    expect(phase6).toContain("create policy medical_taxonomy_terms_select_active");
+    expect(phase6).toContain("revoke all on table public.medical_taxonomy_terms from anon, authenticated");
+    expect(phase6).toContain("create table public.knowledge_item_taxonomy_assignments");
+    expect(phase6).toContain("knowledge_item_taxonomy_effective_primary_unique");
+    expect(phase6).toContain("create policy knowledge_item_taxonomy_assignments_select_own");
+    expect(phase6).toContain("revoke all on table public.knowledge_item_taxonomy_assignments from anon, authenticated");
+    expect(phase6).toContain("v_user_id uuid := auth.uid()");
+    expect(phase6).toContain("set search_path = ''");
+    expect(phase6).toContain("c.learning_mode = 'medicine'");
+    expect(phase6).toContain("Active taxonomy term not found");
+    expect(phase6).toContain("grant execute on function public.backfill_own_medical_taxonomy_assignments() to authenticated");
+    expect(phase6).not.toMatch(/grant execute[^;]+to anon/);
   });
 });

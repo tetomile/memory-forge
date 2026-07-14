@@ -3,8 +3,9 @@ import { medicalExamTypeSchema, learnerLevelSchema, learningModeSchema, generati
 import { groundingStatusSchema } from "@/features/grounding/quality";
 import { learningObjectTypeSchema } from "@/features/learning/schema";
 import { knowledgeCategorySchema, knowledgeImportanceSchema } from "@/features/knowledge/schema";
+import type { MedicalTaxonomyPrescriptionSignal } from "@/features/medical-taxonomy/prescription";
 
-export const DAILY_PRESCRIPTION_ALGORITHM_VERSION = "p6-04-v1";
+export const DAILY_PRESCRIPTION_ALGORITHM_VERSION = "p6-p1-01-v1";
 
 export const dailyPrescriptionPlanStatusSchema = z.enum([
   "on_track",
@@ -161,6 +162,7 @@ export type PrescriptionCandidate = {
   isPrerequisite: boolean;
   state: PrescriptionReviewState | null;
   history: PrescriptionHistory;
+  medicalTaxonomy?: readonly MedicalTaxonomyPrescriptionSignal[];
 };
 
 export type DailyPrescriptionInput = {

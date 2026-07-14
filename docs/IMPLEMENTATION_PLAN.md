@@ -164,3 +164,12 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 - Fresh reset、two-user RLS/RPC/Storage、13 grounded objects、5 FSRS recall、Activation/TTFV、event-failure isolationを`npm run verify:p6-07:local`で検証。詳細は[P6_07_ONBOARDING_VERIFICATION.md](P6_07_ONBOARDING_VERIFICATION.md)。
 
 **Phase 6 P0全体: 完了。**
+
+### P6-P1-01 — Medical Knowledge Taxonomy（実装完了）
+
+- `medical-v1`の5軸63用語registry、owner assignment、RLS/RPC、医学限定backfill、13件Sample Course分類を新Migrationで追加。
+- Knowledge Item一覧の5軸表示/編集/filter、問題詳細表示、Dashboardの非習熟度summaryを実データへ接続。
+- 医学コースの新規問題だけにconfirmed/safe deterministic taxonomyをexam-aware tie-breakerとして使用。FSRSとgeneric courseは維持。
+- Fresh reset、実2-user RLS/RPC、inactive term、primary制約、Product Event isolation、Unit/Integration/Migration testを完了。詳細は[P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md)。
+
+**次:** P6-P1-02 Question-type Router。Cause/EffectやCompare/Contrastの新問題形式自体はまだ実装しない。

@@ -71,3 +71,7 @@ Route Handlers and server persistence modules call the typed best-effort trackin
 ## P6-07 onboarding boundary
 
 `features/onboarding/progress.ts` is the only next-step derivation. `/api/onboarding` combines caller-scoped Activation RPC output with minimal document metadata and UX state; Dashboard consumes this API rather than calculating progress itself. `/api/onboarding/sample-course` verifies a fixed demo-PDF hash and creates ordinary owner-scoped records. It does not call an LLM, parse the demo live, or replace the real user-PDF pipeline.
+
+## P6-P1-01 medical taxonomy boundary
+
+Medical taxonomy is an additive domain module under `features/medical-taxonomy`. Definitions/version and pure backfill/filter/prescription rules are independent from UI and Supabase persistence. The authenticated API uses caller-scoped reads and fixed-search-path owner RPCs; the browser never supplies a user ID. Knowledge, problem detail, dashboard, Sample Course, and Daily Prescription consume this layer without changing provenance, grounding, review state, or FSRS scheduling.
