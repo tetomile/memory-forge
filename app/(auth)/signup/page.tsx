@@ -13,7 +13,7 @@ export default function SignupPage() {
       <h2 className="mt-3 text-3xl font-semibold tracking-[-.045em]">学習スペースを作る</h2>
       <p className="mt-3 text-sm leading-6 text-[var(--muted)]">登録後、最初のPDFから学習条件を設定できます。</p>
       <AuthForm mode="signup" />
-      <p className="mt-5 text-center text-[10px] leading-5 text-[var(--faint)]">登録すると、利用規約とプライバシーポリシーに同意したものとみなされます。</p>
+      <p className="mt-5 text-center text-[10px] leading-5 text-[var(--faint)]">登録すると、<Link className="underline" href="/terms">利用条件（βドラフト）</Link>と<Link className="underline" href="/privacy">プライバシー</Link>を確認したものとみなされます。</p>
     </div>
   );
 }

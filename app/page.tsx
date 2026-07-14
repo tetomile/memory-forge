@@ -59,7 +59,7 @@ export default function Home() {
         <div className="hero-copy">
           <div className="status-pill">
             <span className="status-dot" />
-            Learning system, not a summary tool
+            Closed beta · Learning system
           </div>
           <h1 className="hero-title">
             読むためのPDFを、
@@ -73,7 +73,7 @@ export default function Home() {
               無料で学習スペースを作る <ArrowRight size={18} />
             </Link>
             <Link className="button-secondary button-large" href="/dashboard">
-              Phase 1を見る
+              β版の学習画面を見る
             </Link>
           </div>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--muted)]">
@@ -146,7 +146,8 @@ export default function Home() {
 
       <footer className="landing-footer">
         <BrandMark />
-        <p>© 2026 {PRODUCT.name}. Phase 1 foundation.</p>
+        <div className="flex flex-wrap gap-3"><Link href="/terms">利用条件（βドラフト）</Link><Link href="/privacy">プライバシー</Link><Link href="/support">問い合わせ</Link></div>
+        <p>© 2026 {PRODUCT.name}. Closed beta.</p>
       </footer>
     </main>
   );

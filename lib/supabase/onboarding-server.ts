@@ -22,6 +22,14 @@ const rawStateSchema = z.object({
   last_step: z.enum(["welcome", "path_selection", "profile_setup", "course_ready", "document_uploaded", "document_processing", "document_processed", "verified_objects_ready", "first_study_ready", "recall_in_progress", "activated"]),
   sample_course_id: z.uuid().nullable(), started_at: z.string().nullable(), dismissed_at: z.string().nullable(), resumed_at: z.string().nullable(), completed_at: z.string().nullable(), created_at: z.string(), updated_at: z.string(),
 });
+// PostgreSQL returns a nullable composite result as an object whose fields are
+// all null through the RPC bridge. It represents the absence of UX-only state
+// for a new user, not a malformed persisted onboarding row.
+const absentRawStateSchema = z.object({
+  user_id: z.null(), onboarding_version: z.null(), selected_path: z.null(), last_step: z.null(),
+  sample_course_id: z.null(), started_at: z.null(), dismissed_at: z.null(), resumed_at: z.null(),
+  completed_at: z.null(), created_at: z.null(), updated_at: z.null(),
+}).passthrough();
 const reservationSchema = z.array(z.object({ course_id: z.uuid(), created: z.boolean() })).length(1);
 const documentIdSchema = z.object({ id: z.uuid(), storage_path: z.string() });
 const registeredDocumentSchema = z.array(z.object({ document_id: z.uuid(), job_id: z.uuid() })).length(1);
@@ -42,7 +50,7 @@ export async function getOnboardingSnapshot(supabase: SupabaseClient): Promise<O
 
   const { data: reconciled, error: reconcileError } = await supabase.rpc("reconcile_own_onboarding_completion");
   if (reconcileError) throw new Error("オンボーディング状態を同期できませんでした");
-  const state = mapState(reconciled);
+  const state = mapOnboardingState(reconciled);
   const { data: documents, error: documentError } = await supabase
     .from("documents")
     .select("extraction_status, ocr_status");
@@ -73,7 +81,7 @@ export async function saveOnboardingState(input: {
     p_action: input.action,
   });
   if (error) throw new Error("オンボーディング状態を保存できませんでした");
-  const state = mapState(data);
+  const state = mapOnboardingState(data);
   if (!state) throw new Error("オンボーディング状態の形式が不正です");
   return state;
 }
@@ -225,8 +233,9 @@ async function ensureSampleMedicalTaxonomy(supabase: SupabaseClient, courseId: s
   }
 }
 
-function mapState(value: unknown): OnboardingState | null {
+export function mapOnboardingState(value: unknown): OnboardingState | null {
   if (value === null) return null;
+  if (absentRawStateSchema.safeParse(value).success) return null;
   const parsed = rawStateSchema.safeParse(value);
   if (!parsed.success) throw new Error("オンボーディング状態の形式が不正です");
   return onboardingStateSchema.parse({

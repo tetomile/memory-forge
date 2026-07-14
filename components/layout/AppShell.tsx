@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpenText,
@@ -20,6 +20,7 @@ import {
 import { useState } from "react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { SetupNotice } from "@/components/ui/SetupNotice";
+import { BetaSafetyNotice } from "@/components/ui/BetaSafetyNotice";
 import { createClient } from "@/lib/supabase/client";
 
 const navItems = [
@@ -44,15 +45,13 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const configured = Boolean(createClient());
 
   async function signOut() {
     const supabase = createClient();
     if (supabase) await supabase.auth.signOut();
-    router.replace("/");
-    router.refresh();
+    window.location.assign("/");
   }
 
   return (
@@ -128,6 +127,7 @@ export function AppShell({
               2026.07.10 · Asia/Tokyo
             </p>
           </header>
+          <BetaSafetyNotice />
           {children}
         </div>
       </main>

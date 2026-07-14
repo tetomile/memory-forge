@@ -8,6 +8,7 @@ import {
   productEventRouteKeySchema,
   productEventSourceSchema,
 } from "@/features/product-events/schema";
+import { productEventRpcResultSchema } from "@/lib/product-events/server";
 
 describe("privacy-safe Product Event schema", () => {
   it("only accepts the versioned taxonomy, source, and route enums", () => {
@@ -49,6 +50,13 @@ describe("privacy-safe Product Event schema", () => {
     expect(productEventErrorCategory(new Error("PDF extraction failed"))).toBe("processing");
     expect(productEventErrorCategory(new Error("permission denied"))).toBe("authorization");
     expect(productEventErrorCategory(new Error("unclassified"))).toBe("unknown");
+  });
+
+  it("accepts the one-row table result returned by the Product Event RPC", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(productEventRpcResultSchema.safeParse([{ id, inserted: true }]).success).toBe(true);
+    expect(productEventRpcResultSchema.safeParse({ id, inserted: true }).success).toBe(false);
+    expect(productEventRpcResultSchema.safeParse([]).success).toBe(false);
   });
 });
 

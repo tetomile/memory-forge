@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { SetupNotice } from "@/components/ui/SetupNotice";
 import {
@@ -17,14 +17,20 @@ import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup";
 
+const subscribeToHydration = () => () => {};
+
+function useHydrated(): boolean {
+  return useSyncExternalStore(subscribeToHydration, () => true, () => false);
+}
+
 export function AuthForm({ mode }: { mode: AuthMode }) {
   return mode === "login" ? <LoginForm /> : <SignupForm />;
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(null);
+  const hydrated = useHydrated();
   const supabase = createClient();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -39,15 +45,20 @@ function LoginForm() {
       setServerError("ログインできませんでした。入力内容を確認してください。");
       return;
     }
+    const { data: authenticated, error: authenticationError } =
+      await supabase.auth.getUser();
+    if (authenticationError || !authenticated.user) {
+      setServerError("セッションを確認できませんでした。もう一度お試しください。");
+      return;
+    }
     const next = searchParams.get("next");
-    router.replace(next?.startsWith("/") ? next : "/dashboard");
-    router.refresh();
+    window.location.assign(next?.startsWith("/") ? next : "/dashboard");
   }
 
   return (
     <>
       {!supabase && <SetupNotice />}
-      <form className="mt-6 space-y-5" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className="mt-6 space-y-5" method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FormField
           label="メールアドレス"
           type="email"
@@ -65,7 +76,7 @@ function LoginForm() {
           {...form.register("password")}
         />
         <SubmitButton
-          disabled={!supabase}
+          disabled={!supabase || !hydrated}
           submitting={form.formState.isSubmitting}
           label="ログイン"
         />
@@ -79,6 +90,7 @@ function LoginForm() {
 function SignupForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const hydrated = useHydrated();
   const supabase = createClient();
   const form = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
@@ -126,7 +138,7 @@ function SignupForm() {
   return (
     <>
       {!supabase && <SetupNotice />}
-      <form className="mt-6 space-y-5" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className="mt-6 space-y-5" method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FormField
           label="表示名"
           type="text"
@@ -160,7 +172,7 @@ function SignupForm() {
           {...form.register("confirmPassword")}
         />
         <SubmitButton
-          disabled={!supabase}
+          disabled={!supabase || !hydrated}
           submitting={form.formState.isSubmitting}
           label="学習スペースを作る"
         />

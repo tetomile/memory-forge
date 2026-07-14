@@ -10,9 +10,17 @@ describe("parsePublicEnv", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rejects placeholders and insecure URLs", () => {
+  it("allows an explicit local development Supabase URL", () => {
     const result = parsePublicEnv({
-      NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_1234567890",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects placeholders and non-local insecure URLs", () => {
+    const result = parsePublicEnv({
+      NEXT_PUBLIC_SUPABASE_URL: "http://example.com",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "short",
     });
     expect(result.success).toBe(false);

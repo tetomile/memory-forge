@@ -7,10 +7,10 @@ import {
   type ProductEventInput,
 } from "@/features/product-events/schema";
 
-const rpcResultSchema = z.object({
+export const productEventRpcResultSchema = z.array(z.object({
   id: z.uuid(),
   inserted: z.boolean(),
-});
+})).length(1);
 
 export class ProductEventError extends Error {
   constructor(message: string, readonly category: ReturnType<typeof productEventErrorCategory>) {
@@ -46,9 +46,9 @@ export async function recordProductEvent(
     p_app_version: event.appVersion ?? null,
   });
   if (error) throw new ProductEventError("イベントを保存できませんでした", productEventErrorCategory(error));
-  const result = rpcResultSchema.safeParse(data as unknown);
+  const result = productEventRpcResultSchema.safeParse(data as unknown);
   if (!result.success) throw new ProductEventError("イベント保存結果が不正です", "unknown");
-  return result.data;
+  return result.data[0]!;
 }
 
 export async function trackProductEventBestEffort(
