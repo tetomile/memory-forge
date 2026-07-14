@@ -127,3 +127,7 @@ Implemented events are `medical_taxonomy_viewed`, `medical_taxonomy_assignment_a
 ## P6-P1-02 routing observations
 
 Implemented events are `question_route_previewed`, `question_route_overridden`, `learning_object_generation_started`, `learning_object_generation_completed`, and `learning_object_generation_failed`. Allowed properties are limited by event to router version, selected/original type, one reason code, taxonomy/fallback booleans, generation count, and coarse error category. `question_route_decisions` and Learning Objects are authoritative; events do not decide routing, duplicate policy, approval, Grounding, or FSRS.
+
+## P6-P1-03 Cause/Effect measures
+
+Existing type-grouped approval, edit, rejection, weak-grounding, feedback, recall, response-time, and Product Event metrics now include `cause_effect`; no event name was added. Router v2 reason codes measure explicit causal selection versus missing/ambiguous/association-only fallback without storing source content. Cause/Effect recalls contribute to WVRR only under the same approved-grounded, delayed, pre-reveal, persisted-review conditions as Atomic/Cloze.

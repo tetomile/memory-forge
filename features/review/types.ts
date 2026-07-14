@@ -1,6 +1,7 @@
 import type { LearningObjectType } from "@/features/learning/schema";
 import type { KnowledgeImportance } from "@/features/knowledge/types";
 import type { GroundingQualityFlag, GroundingStatus } from "@/features/grounding/quality";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
 
 export type ReviewRating = "again" | "hard" | "good" | "easy";
 export type FsrsState = "new" | "learning" | "review" | "relearning";
@@ -34,6 +35,9 @@ export type ApprovedLearningObject = {
   sourceDocumentId: string;
   sourceFilename: string;
   type: LearningObjectType;
+  causeEffectDirection?: CauseEffectDirection | null;
+  cause?: string | null;
+  effect?: string | null;
   prompt: string;
   answer: string;
   acceptedAnswers: string[];

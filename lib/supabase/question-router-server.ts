@@ -19,6 +19,8 @@ import {
   type QuestionRouteResult,
 } from "@/features/question-router/schema";
 import type { LearningObjectType } from "@/features/learning/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
+import { detectCausalEvidence } from "@/features/cause-effect/validation";
 
 const profileRowSchema = z.object({
   learning_mode: learningModeSchema,
@@ -37,6 +39,7 @@ export async function prepareQuestionRoute(input: {
   userId: string;
   knowledgeItemId: string;
   manualOverride: LearningObjectType | null;
+  manualDirection?: CauseEffectDirection | null;
   status: "previewed" | "generation_started";
 }): Promise<QuestionRouteApiResult> {
   const repository = new SupabaseLearningObjectRepository(input.supabase);
@@ -98,6 +101,8 @@ export async function prepareQuestionRoute(input: {
       hasReviewHistory: reviewedIds.has(object.id),
     })),
     manualOverride: input.manualOverride,
+    manualDirection: input.manualDirection ?? null,
+    causalEvidence: detectCausalEvidence(source.sourceExcerpt),
   });
   const decisionId = await insertDecision({
     supabase: input.supabase,
@@ -148,6 +153,7 @@ async function insertDecision(input: {
     generation_preference_snapshot: result.generationPreferenceSnapshot,
     exam_type_snapshot: result.examTypeSnapshot,
     manual_override: result.manualOverride,
+    cause_effect_direction: result.causeEffectDirection,
     duplicate_action: result.duplicateAction,
     existing_learning_object_id: result.existingLearningObjectId,
     decision_status: input.status,

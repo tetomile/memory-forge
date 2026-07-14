@@ -89,6 +89,7 @@ export class OpenAIKnowledgeProvider implements LearningContentProvider {
       payload: {
         task: input.purpose === "initial" ? "generate_learning_objects" : "regenerate_knowledge_item",
         requestedType: input.forceType ?? "auto",
+        requestedDirection: input.causeEffectDirection ?? "auto",
         source_data: learningSourcePayload(input.source),
       },
       name: "learning_object_generation",
@@ -206,6 +207,9 @@ Use only facts explicitly present in source_data. Never add outside knowledge.
 Apply the Minimum Information Principle: one card tests one point. Prefer one strong card; produce a second only for a genuinely different learning purpose.
 Choose atomic_qa for definitions, names, values, causes, features, tests, treatments, and one-to-one facts.
 Choose cloze for a fact best recalled in sentence context, a value with unit, or a short causal relation.
+Choose cause_effect only when sourceExcerpt explicitly supports one direct causal relationship and both cause and effect are stated. Never convert association or correlation into causation.
+For cause_effect use schemaVersion cause-effect-v1, set one direction, cause, and effect. cause_to_effect asks for effect and answer must equal effect; effect_to_cause asks for cause and answer must equal cause.
+For atomic_qa and cloze use schemaVersion learning-object-v1 and set direction, cause, and effect to null.
 An atomic_qa prompt must stand alone, avoid ambiguous references, and must not reveal the answer.
 A cloze prompt must contain exactly one literal {{blank}} placeholder, enough context for one unique answer, and must not include the answer elsewhere.
 Answers must be short, unique, grounded in sourceExcerpt, and include units where the source uses units.
@@ -261,7 +265,11 @@ const KNOWLEDGE_OUTPUT_JSON_SCHEMA = {
 
 const LEARNING_OBJECT_PROPERTIES = {
   localId: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
-  type: { type: "string", enum: ["atomic_qa", "cloze"] },
+  type: { type: "string", enum: ["atomic_qa", "cloze", "cause_effect"] },
+  schemaVersion: { type: "string", enum: ["learning-object-v1", "cause-effect-v1"] },
+  direction: { anyOf: [{ type: "string", enum: ["cause_to_effect", "effect_to_cause"] }, { type: "null" }] },
+  cause: { anyOf: [{ type: "string" }, { type: "null" }] },
+  effect: { anyOf: [{ type: "string" }, { type: "null" }] },
   prompt: { type: "string" },
   answer: { type: "string" },
   acceptedAnswers: { type: "array", items: { type: "string" }, maxItems: 20 },

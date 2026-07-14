@@ -1,5 +1,12 @@
 import type { LearningObjectCandidate } from "@/features/learning/schema";
 import type { LearningKnowledgeSource } from "@/features/learning/types";
+import {
+  detectCausalEvidence,
+  expectedCauseEffectAnswer,
+  hasExplicitCausalLink,
+  hasLexicalSupport,
+  isCauseEffectTargetVariant,
+} from "@/features/cause-effect/validation";
 
 export const LEARNING_OBJECT_QUALITY_CONFIG = Object.freeze({
   minimumAiConfidence: 0.75,
@@ -107,6 +114,34 @@ export function validateLearningObjectQuality(
     }
     if (candidate.answer.length > LEARNING_OBJECT_QUALITY_CONFIG.maximumClozeAnswerLength) {
       issues.push({ code: "cloze_blank_too_large", severity: "review", message: "Clozeの空欄が大きすぎます" });
+    }
+  }
+  if (candidate.type === "cause_effect" && candidate.direction && candidate.cause && candidate.effect) {
+    const evidence = detectCausalEvidence(candidate.sourceExcerpt);
+    if (!hasLexicalSupport(candidate.sourceExcerpt, candidate.cause)) {
+      issues.push({ code: "missing_cause_support", severity: "reject", message: "causeを根拠文章で確認できません" });
+    }
+    if (!hasLexicalSupport(candidate.sourceExcerpt, candidate.effect)) {
+      issues.push({ code: "missing_effect_support", severity: "reject", message: "effectを根拠文章で確認できません" });
+    }
+    if (evidence.status === "missing" || !hasExplicitCausalLink(candidate.sourceExcerpt, candidate.cause, candidate.effect)) issues.push({ code: "missing_causal_support", severity: "reject", message: "causeとeffectの因果関係を根拠文章で確認できません" });
+    if (evidence.status === "association_only") issues.push({ code: "association_not_causation", severity: "reject", message: "関連・相関だけを因果関係として扱うことはできません" });
+    if (evidence.status === "ambiguous") issues.push({ code: "ambiguous_causal_direction", severity: "review", message: "因果方向が一意に定まりません" });
+    if (evidence.status === "multiple") issues.push({ code: "multiple_causal_claims", severity: "reject", message: "1つの問題に複数の因果関係が含まれています" });
+    const expected = expectedCauseEffectAnswer(candidate.direction, candidate.cause, candidate.effect);
+    const opposite = candidate.direction === "cause_to_effect" ? candidate.cause : candidate.effect;
+    if (normalizeLearningText(candidate.answer) !== normalizeLearningText(expected)) {
+      issues.push({ code: "cause_effect_answer_mismatch", severity: "reject", message: "方向と回答対象が一致しません" });
+    }
+    if (candidate.acceptedAnswers.some((answer) => !hasLexicalSupport(candidate.sourceExcerpt, answer)
+      || !isCauseEffectTargetVariant(answer, expected, opposite))) {
+      issues.push({ code: "unsupported_accepted_answer", severity: "reject", message: "許容解答に根拠外の内容があります" });
+    }
+    if (normalizeLearningText(candidate.cause) === normalizeLearningText(candidate.effect)) {
+      issues.push({ code: "identical_cause_effect", severity: "reject", message: "causeとeffectが同一です" });
+    }
+    if ((candidate.prompt.match(/[?？]/gu)?.length ?? 0) > 1 || /(?:\n\s*[-*・]|(?:および|また).+(?:何|どの|なぜ))/u.test(candidate.prompt)) {
+      issues.push({ code: "multiple_causal_claims", severity: "reject", message: "問題文は一つの因果関係だけを問う必要があります" });
     }
   }
   return issues;

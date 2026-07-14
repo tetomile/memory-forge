@@ -129,3 +129,9 @@ P6-07 stores only path, last displayed step, sample choice and dismiss/resume/ve
 `question-router-v1`はmanual override、profile preference、confirmed taxonomy、安全な決定論的backfill、legacy category、generic fallbackの順で実装済み形式だけを選ぶ。exam typeは補助理由に限り、PDFにない内容を加えない。未実装の高度形式が適切な場合はAtomic Q&Aへ縮退し理由を残す。
 
 route decisionは生成前に保存する。approved、user-edited、user-confirmed、reviewed問題は自動置換せず、明示再生成も別candidateにする。Product Eventは判断の正ではなく、失敗してもdomain処理を失敗させない。
+
+## D-032 — Cause/Effect requires explicit causal evidence, not taxonomy or association alone
+
+`question-router-v2`は医学taxonomyを候補選択に使えるが、Cause/Effect生成にはsource excerpt内の単一かつ明示的な因果表現と方向を別途要求する。関連・相関、根拠欠落、方向曖昧、複数因果ではAtomic Q&Aへ縮退し、理由をroute snapshotへ残す。generic courseは自動Cause/Effectにせず、同じ根拠条件を満たすmanual overrideだけを許す。
+
+Cause/Effectは既存Learning Object/approval/Grounding/Study/FSRS境界を再利用する。causeとeffectは正規化完全包含で確認し、80% bigramのような近似は「前負荷」と「後負荷」の誤同一視を避けるため因果項へ使わない。弱い因果根拠を自動承認せず、user-edited/confirmed/reviewed内容を再処理で上書きしない。

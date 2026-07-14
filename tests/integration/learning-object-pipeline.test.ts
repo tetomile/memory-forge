@@ -216,6 +216,35 @@ describe("Learning Object pipeline integration", () => {
     expect(repository.objects[2]?.validationStatus).toBe("needs_review");
   });
 
+  it("routes and persists a grounded Cause/Effect candidate in either direction without approval", async () => {
+    const repository = new MemoryRepository();
+    const provider = new FakeProvider();
+    const knowledge: LearningKnowledgeSource = {
+      ...source("60000000-0000-4000-8000-000000000004", "一回拍出量が減少する"),
+      category: "mechanism",
+      description: "後負荷の増加は一回拍出量を減少させる。",
+      sourceExcerpt: "後負荷が増加すると、一回拍出量が減少する。",
+    };
+    repository.sources.set(knowledge.id, knowledge);
+    const route = routeQuestionType({
+      learningMode: "medicine", examType: "custom", learnerLevel: "intermediate", generationPreference: "balanced",
+      category: "mechanism", importance: "important", descriptionLength: 40, sourceExcerptLength: 80,
+      hasMultiplePoints: false, taxonomyAssignments: [{ dimension: "knowledge_kind", code: "mechanism_pathophysiology", assignmentRole: "primary", assignmentSource: "user", reviewStatus: "confirmed" }],
+      existingObjects: [], manualOverride: null,
+      causalEvidence: { status: "supported", direction: "cause_to_effect" },
+    });
+    const result = await processLearningObjectForKnowledgeItem({
+      knowledgeItemId: knowledge.id, repository, provider, forceType: route.selectedQuestionType,
+      ...(route.causeEffectDirection ? { causeEffectDirection: route.causeEffectDirection } : {}),
+    });
+    expect(route).toMatchObject({ selectedQuestionType: "cause_effect", causeEffectDirection: "cause_to_effect" });
+    expect(result.status).toBe("completed");
+    expect(repository.objects[0]).toMatchObject({
+      type: "cause_effect", schemaVersion: "cause-effect-v1", direction: "cause_to_effect",
+      cause: "後負荷が増加する", effect: "一回拍出量が減少する", answer: "一回拍出量が減少する", status: "draft",
+    });
+  });
+
   it("retries only the failed Knowledge Item and keeps successful objects", async () => {
     const repository = new MemoryRepository();
     const provider = new FakeProvider();
@@ -251,6 +280,14 @@ describe("Learning Object pipeline integration", () => {
       scope: "full",
       repository,
       provider,
+      generationProvenance: {
+        schemaVersion: "generation-provenance-v1",
+        providerId: "fake",
+        modelId: "fake-regeneration-v2",
+        promptVersion: "learning-object-v1",
+        routerVersion: null,
+        routeDecisionId: null,
+      },
     });
 
     expect(repository.objects).toHaveLength(2);
@@ -258,6 +295,7 @@ describe("Learning Object pipeline integration", () => {
     expect(repository.objects[1]?.id).toBe(candidateId);
     expect(repository.objects[1]?.isRegenerationCandidate).toBe(true);
     expect(repository.objects[1]?.status).toBe("needs_review");
+    expect(repository.objects[1]?.generationProvenance.modelId).toBe("fake-regeneration-v2");
   });
 });
 
@@ -269,8 +307,19 @@ class ForceClozeProvider implements LearningContentProvider {
   regenerateLearningObject(input: LearningObjectRegenerationInput) { return this.delegate.regenerateLearningObject(input); }
 }
 
-function outputFor(item: LearningKnowledgeSource, type: "atomic_qa" | "cloze") {
+function outputFor(item: LearningKnowledgeSource, type: "atomic_qa" | "cloze" | "cause_effect") {
   const answer = item.sourceExcerpt.match(/まず(.+?)を投与/u)?.[1] ?? item.title;
+  if (type === "cause_effect") return {
+    objects: [{
+      localId: `card-${item.id.slice(-4)}`, type, schemaVersion: "cause-effect-v1",
+      direction: "cause_to_effect", cause: "後負荷が増加する", effect: "一回拍出量が減少する",
+      prompt: "後負荷が増加すると何が起こりますか。", answer: "一回拍出量が減少する", acceptedAnswers: [],
+      explanation: "根拠文章は後負荷の増加から一回拍出量の減少への因果方向を示す。",
+      hint: null, misconception: null, importance: item.importance, estimatedDifficulty: item.estimatedDifficulty,
+      aiConfidence: item.aiConfidence, sourceDocumentId: item.sourceDocumentId, sourcePageStart: item.sourcePageStart,
+      sourcePageEnd: item.sourcePageEnd, sourceExcerpt: item.sourceExcerpt, sourceChunkIds: item.sourceChunkIds,
+    }],
+  };
   return {
     objects: [{
       localId: `card-${item.id.slice(-4)}`,
@@ -302,6 +351,11 @@ function toExisting(object: StoredLearningObject): ExistingLearningObject {
     id: object.id,
     knowledgeItemId: object.knowledgeItemId,
     type: object.type,
+    schemaVersion: object.schemaVersion,
+    direction: object.direction,
+    cause: object.cause,
+    effect: object.effect,
+    generationProvenance: object.generationProvenance,
     prompt: object.prompt,
     answer: object.answer,
     acceptedAnswers: object.acceptedAnswers,

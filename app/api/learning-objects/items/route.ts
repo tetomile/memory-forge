@@ -13,6 +13,7 @@ import { isSameOriginRequest } from "@/lib/http/security";
 import { createClient } from "@/lib/supabase/server";
 import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackProductEventBestEffort } from "@/lib/product-events/server";
+import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
 
 const actionSchema = z.object({
   objectIds: z.array(z.uuid()).min(1).max(100),
@@ -22,6 +23,9 @@ const actionSchema = z.object({
 const editSchema = z.object({
   objectId: z.uuid(),
   type: learningObjectTypeSchema,
+  direction: causeEffectDirectionSchema.nullable(),
+  cause: z.string().trim().min(1).max(1000).nullable(),
+  effect: z.string().trim().min(1).max(1000).nullable(),
   prompt: z.string().trim().min(1).max(2000),
   answer: z.string().trim().min(1).max(1000),
   acceptedAnswers: z.array(z.string().trim().min(1).max(300)).max(20),
@@ -37,6 +41,12 @@ const editSchema = z.object({
   }
   if (value.type === "atomic_qa" && blanks !== 0) {
     context.addIssue({ code: "custom", path: ["prompt"], message: "Atomic Q&Aには{{blank}}を使用できません" });
+  }
+  if (value.type === "cause_effect" && (!value.direction || !value.cause || !value.effect || blanks !== 0)) {
+    context.addIssue({ code: "custom", path: ["direction"], message: "Cause/Effectには方向、原因、結果が必要です" });
+  }
+  if (value.type !== "cause_effect" && (value.direction !== null || value.cause !== null || value.effect !== null)) {
+    context.addIssue({ code: "custom", path: ["direction"], message: "Cause/Effect以外には因果フィールドを設定できません" });
   }
 });
 

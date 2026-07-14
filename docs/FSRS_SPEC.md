@@ -32,3 +32,5 @@ Daily PrescriptionはFSRSの代替schedulerではない。`daily_study_minutes`�
 処方から開始したsessionでも、FSRS更新は従来どおり`record_study_review`のrating transactionだけが担う。`study_prescription_items.completed_at`はsession itemがそのRPCを通じて完了した場合だけ同期される。7日forecastの新規分はFSRS未来simulationではなく、既存dueと安全な新規見積りに基づく近似である。
 
 P6-P1-01 taxonomyは医学コースの`state === null`な新規候補のtie-breakerにだけ使う。confirmedまたはsafe deterministic backfillだけを有効とし、rejectedや未確認generation suggestionは無視する。taxonomyはreview state、difficulty、stability、retrievability、due、lapses、rating処理を更新しない。
+
+P6-P1-03の`cause_effect`もAtomic/Clozeと同じCardとして扱う。type/direction/cause/effectは表示・回答対象の構造であり、Again/Hard/Good/Easy、`record_study_review`、ts-fsrs adapter、review state/log、due計算を分岐させない。Daily Prescriptionは実測がないCause/Effect新規項目に75秒の表示用初期見積りを使えるが、due/overdue優先とFSRS内部値は変更しない。

@@ -79,3 +79,7 @@ Medical taxonomy is an additive domain module under `features/medical-taxonomy`.
 ## P6-P1-02 Question Router boundary
 
 `features/question-router` contains only versioned schemas and deterministic routing/duplicate rules. `lib/supabase/question-router-server.ts` loads caller-owned source/profile/taxonomy/object/review metadata and persists a route decision; Route Handlers authenticate and recheck ownership before preview and generation. The browser chooses only a one-run Atomic/Cloze override. Generation remains in the existing learning pipeline/provider and Grounding RPC, while Product Events remain best-effort observations.
+
+## P6-P1-03 Cause/Effect boundary
+
+`features/cause-effect` owns the versioned direction/provenance schemas and pure causal-evidence rules. Router v2 may recommend Cause/Effect only after explicit single-relation evidence; otherwise it returns Atomic fallback with a typed reason. The existing provider interface receives a type/direction but remains replaceable. The learning pipeline performs Zod and deterministic source validation, then the existing repository writes an unapproved candidate. A new migration extends the same RLS-protected table and augments Grounding after the existing RPC; no client-supplied user ID, direct quality write, second scheduler, or new Product Event name is introduced. Study renders the relationship only after answer reveal and continues through the existing review RPC/FSRS adapter.

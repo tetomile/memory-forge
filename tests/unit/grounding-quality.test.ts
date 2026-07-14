@@ -54,6 +54,22 @@ describe("deterministic Learning Object grounding", () => {
     expect(result.groundingStatus).toBe("needs_human_review");
   });
 
+  it("grounds a single Cause/Effect relation and rejects weak causal evidence", () => {
+    const grounded = evaluateGrounding(base({
+      type: "cause_effect", direction: "cause_to_effect", cause: "後負荷が増加する", effect: "一回拍出量が減少する",
+      sourceExcerpt: "後負荷が増加すると、一回拍出量が減少する。", answer: "一回拍出量が減少する",
+      sourceChunks: [chunk({ rawContent: "後負荷が増加すると、一回拍出量が減少する。" })],
+    }));
+    expect(grounded).toEqual({ qualityFlags: [], groundingStatus: "grounded" });
+    const association = evaluateGrounding(base({
+      type: "cause_effect", direction: "cause_to_effect", cause: "後負荷", effect: "一回拍出量",
+      sourceExcerpt: "後負荷と一回拍出量には関連がある。", answer: "一回拍出量",
+      sourceChunks: [chunk({ rawContent: "後負荷と一回拍出量には関連がある。" })],
+    }));
+    expect(association.qualityFlags).toContain("association_not_causation");
+    expect(association.groundingStatus).toBe("weak_evidence");
+  });
+
   it("uses the documented deterministic status priority", () => {
     const cases: Array<{ flags: GroundingQualityFlag[]; status: string }> = [
       { flags: ["answer_not_supported", "missing_source_chunk"], status: "missing_source" },

@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
       userId: data.user.id,
       knowledgeItemId: parsed.data.knowledgeItemId,
       manualOverride: parsed.data.manualOverride,
+      manualDirection: parsed.data.manualDirection,
       status: "previewed",
     });
     const common = {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { routeQuestionType } from "@/features/question-router/router";
 import { QUESTION_ROUTER_VERSION, type QuestionRouteInput } from "@/features/question-router/schema";
 
-describe("question-router-v1", () => {
+describe("question-router-v2", () => {
   it("routes definitions and numeric thresholds to Cloze with versioned reasons", () => {
     const definition = routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "definition")] }));
     const numeric = routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "numeric_threshold")] }));
@@ -11,10 +11,27 @@ describe("question-router-v1", () => {
   });
 
   it("routes mechanism, interpretation, management, and long content to Atomic Q&A", () => {
-    expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "mechanism_pathophysiology")] }))).toMatchObject({ selectedQuestionType: "atomic_qa", reasonCodes: ["mechanism_explanation"] });
+    expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "mechanism_pathophysiology")] }))).toMatchObject({ selectedQuestionType: "atomic_qa", reasonCodes: ["causal_evidence_missing", "cause_effect_fallback_to_atomic"] });
     expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("clinical_task", "interpret_data")] }))).toMatchObject({ selectedQuestionType: "atomic_qa", reasonCodes: ["interpretation_required"] });
     expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("clinical_task", "choose_management")] }))).toMatchObject({ selectedQuestionType: "atomic_qa" });
     expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "definition")], hasMultiplePoints: true }))).toMatchObject({ selectedQuestionType: "atomic_qa", reasonCodes: ["explanation_required"] });
+  });
+
+  it("routes explicit single causal evidence to Cause/Effect and preserves the direction", () => {
+    expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("knowledge_kind", "physiology_relationship")], causalEvidence: { status: "supported", direction: "cause_to_effect" } }))).toMatchObject({ selectedQuestionType: "cause_effect", causeEffectDirection: "cause_to_effect", reasonCodes: ["causal_relationship_supported", "mechanism_relationship", "cause_to_effect_preferred"] });
+    expect(routeQuestionType(input({ taxonomyAssignments: [taxonomy("clinical_task", "explain_mechanism")], causalEvidence: { status: "supported", direction: "effect_to_cause" } }))).toMatchObject({ selectedQuestionType: "cause_effect", causeEffectDirection: "effect_to_cause" });
+  });
+
+  it("falls back to Atomic for missing, ambiguous, association-only, or multiple causal evidence", () => {
+    for (const status of ["missing", "ambiguous", "association_only", "multiple"] as const) {
+      const route = routeQuestionType(input({ manualOverride: "cause_effect", causalEvidence: { status, direction: null } }));
+      expect(route.selectedQuestionType).toBe("atomic_qa");
+      expect(route.reasonCodes).toContain("cause_effect_fallback_to_atomic");
+    }
+  });
+
+  it("allows manual Cause/Effect in generic mode only with explicit causal evidence", () => {
+    expect(routeQuestionType(input({ learningMode: "general", manualOverride: "cause_effect", manualDirection: "effect_to_cause", causalEvidence: { status: "supported", direction: "cause_to_effect" } }))).toMatchObject({ selectedQuestionType: "cause_effect", causeEffectDirection: "effect_to_cause" });
   });
 
   it("prioritizes confirmed assignments over deterministic suggestions and ignores rejected taxonomy", () => {
@@ -75,6 +92,6 @@ function taxonomy(dimension: "knowledge_kind" | "clinical_task", code: string, o
   return { dimension, code, assignmentRole: "primary" as const, assignmentSource: "user" as const, reviewStatus: "confirmed" as const, ...overrides };
 }
 
-function existing(type: "atomic_qa" | "cloze", overrides: Partial<QuestionRouteInput["existingObjects"][number]> = {}) {
+function existing(type: "atomic_qa" | "cloze" | "cause_effect", overrides: Partial<QuestionRouteInput["existingObjects"][number]> = {}) {
   return { id: type === "cloze" ? "00000000-0000-4000-8000-000000000001" : "00000000-0000-4000-8000-000000000002", type, status: "draft" as const, userEdited: false, userConfirmed: false, hasReviewHistory: false, ...overrides };
 }

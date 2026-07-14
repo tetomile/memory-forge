@@ -20,6 +20,7 @@ import {
   knowledgeImportanceSchema,
   knowledgeStatusSchema,
 } from "@/features/knowledge/schema";
+import { causeEffectDirectionSchema, generationProvenanceSchema } from "@/features/cause-effect/schema";
 
 const sourceRowSchema = z.object({
   id: z.uuid(),
@@ -68,6 +69,11 @@ const objectRowSchema = z.object({
   id: z.uuid(),
   knowledge_item_id: z.uuid(),
   type: learningObjectTypeSchema,
+  schema_version: z.enum(["learning-object-v1", "cause-effect-v1"]),
+  cause_effect_direction: causeEffectDirectionSchema.nullable(),
+  cause: z.string().nullable(),
+  effect: z.string().nullable(),
+  generation_provenance: generationProvenanceSchema,
   prompt: z.string(),
   answer: z.string(),
   accepted_answers: z.array(z.string()),
@@ -278,7 +284,8 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
     const { data, error } = await this.supabase
       .from("learning_objects")
       .select(`
-        id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation,
+        id, knowledge_item_id, type, schema_version, cause_effect_direction, cause, effect,
+        generation_provenance, prompt, answer, accepted_answers, explanation,
         hint, misconception, importance, estimated_difficulty, ai_confidence,
         source_document_id, source_page_start, source_page_end, source_excerpt,
         source_chunk_ids, user_edited, status
@@ -370,6 +377,11 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
       generation_item_id: object.generationItemId,
       provider_item_key: object.providerItemKey,
       type: object.type,
+      schema_version: object.schemaVersion,
+      cause_effect_direction: object.direction,
+      cause: object.cause,
+      effect: object.effect,
+      generation_provenance: object.generationProvenance,
       prompt: object.prompt,
       normalized_prompt: object.normalizedPrompt,
       answer: object.answer,
@@ -469,6 +481,11 @@ function mapExistingObject(row: z.infer<typeof objectRowSchema>): ExistingLearni
     id: row.id,
     knowledgeItemId: row.knowledge_item_id,
     type: row.type,
+    schemaVersion: row.schema_version,
+    direction: row.cause_effect_direction,
+    cause: row.cause,
+    effect: row.effect,
+    generationProvenance: row.generation_provenance,
     prompt: row.prompt,
     answer: row.answer,
     acceptedAnswers: row.accepted_answers,

@@ -181,3 +181,12 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 - Knowledge Item UI、privacy-safe Product Events、Unit/Integration/Fresh Supabase 2-user verifierを追加。結果は[P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md)。
 
 **次:** P6-P1-03 Cause/Effect Learning Objects。P6-P1-02では未実装future typeを追加していない。
+
+### P6-P1-03 — Cause/Effect Learning Objects（実装完了、検証記録あり）
+
+- 既存Learning Objectへ`cause_effect`、`cause-effect-v1`、両方向、cause/effect、server由来generation provenanceを新Migrationで追加。
+- `question-router-v2`はconfirmed/safe taxonomyと明示的な単一因果根拠を併用し、不足・曖昧・相関のみ・複数関係をAtomicへfallbackする。
+- provider structured output、Zod、provenance、因果品質、Grounding、未承認保存、明示再生成、UI、Study/Feedback/FSRS/Prescription/metricsを既存経路へ接続。
+- Fresh reset、実Supabase両方向・2-user RLS/RPC/Storage・Grounding・Study/FSRS/Prescription・event isolation、Unit/Integrationと全品質ゲートを[P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md)へ記録する。
+
+**次:** P6-P1-04 Compare/Contrast Learning Objects。Sequence Recallとcase形式は引き続き未実装。

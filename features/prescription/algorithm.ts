@@ -17,7 +17,7 @@ export const DAILY_PRESCRIPTION_DEFAULTS = {
   timezone: "Asia/Tokyo",
   maxNewItems: 20,
   minimumItemSeconds: 25,
-  defaultItemSeconds: { atomic_qa: 55, cloze: 65 },
+  defaultItemSeconds: { atomic_qa: 55, cloze: 65, cause_effect: 75 },
   examSoonDays: 14,
   highLapseCount: 2,
   lowRetrievability: 0.7,

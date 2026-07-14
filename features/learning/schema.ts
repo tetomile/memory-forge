@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
+import {
+  CAUSE_EFFECT_SCHEMA_VERSION,
+  causeEffectDirectionSchema,
+  generationProvenanceSchema,
+} from "@/features/cause-effect/schema";
 
-export const learningObjectTypeSchema = z.enum(["atomic_qa", "cloze"]);
+export const learningObjectTypeSchema = z.enum(["atomic_qa", "cloze", "cause_effect"]);
 export const learningObjectValidationStatusSchema = z.enum([
   "pending",
   "valid",
@@ -20,6 +25,7 @@ export const regenerationScopeSchema = z.enum([
   "knowledge_item",
   "force_atomic_qa",
   "force_cloze",
+  "force_cause_effect",
   "prompt_only",
   "explanation_only",
 ]);
@@ -27,6 +33,10 @@ export const regenerationScopeSchema = z.enum([
 export const learningObjectCandidateSchema = z.object({
   localId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
   type: learningObjectTypeSchema,
+  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION]).default("learning-object-v1"),
+  direction: causeEffectDirectionSchema.nullable().default(null),
+  cause: z.string().trim().min(1).max(1000).nullable().default(null),
+  effect: z.string().trim().min(1).max(1000).nullable().default(null),
   prompt: z.string().trim().min(1).max(2000),
   answer: z.string().trim().min(1).max(1000),
   acceptedAnswers: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
@@ -64,6 +74,17 @@ export const learningObjectCandidateSchema = z.object({
       message: "Atomic Q&A prompt cannot contain a {{blank}} placeholder",
     });
   }
+  if (value.type === "cause_effect") {
+    if (value.schemaVersion !== CAUSE_EFFECT_SCHEMA_VERSION) {
+      context.addIssue({ code: "custom", path: ["schemaVersion"], message: "Cause/Effect must use cause-effect-v1" });
+    }
+    if (!value.direction || !value.cause || !value.effect) {
+      context.addIssue({ code: "custom", path: ["direction"], message: "Cause/Effect requires direction, cause, and effect" });
+    }
+    if (blankCount !== 0) context.addIssue({ code: "custom", path: ["prompt"], message: "Cause/Effect prompt cannot contain {{blank}}" });
+  } else if (value.schemaVersion !== "learning-object-v1" || value.direction !== null || value.cause !== null || value.effect !== null) {
+    context.addIssue({ code: "custom", path: ["schemaVersion"], message: "Atomic Q&A and Cloze cannot contain Cause/Effect fields" });
+  }
 });
 
 export const learningObjectGenerationOutputSchema = z.object({
@@ -84,6 +105,18 @@ export const learningObjectSchema = z.object({
   id: z.uuid(),
   knowledgeItemId: z.uuid(),
   type: learningObjectTypeSchema,
+  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION]).default("learning-object-v1"),
+  direction: causeEffectDirectionSchema.nullable().default(null),
+  cause: z.string().nullable().default(null),
+  effect: z.string().nullable().default(null),
+  generationProvenance: generationProvenanceSchema.default({
+    schemaVersion: "generation-provenance-v1",
+    providerId: "legacy",
+    modelId: "legacy",
+    promptVersion: "learning-object-v1",
+    routerVersion: null,
+    routeDecisionId: null,
+  }),
   prompt: z.string().min(1),
   answer: z.string().min(1),
   acceptedAnswers: z.array(z.string()),

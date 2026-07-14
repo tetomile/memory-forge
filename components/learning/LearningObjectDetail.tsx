@@ -39,10 +39,14 @@ import {
   regenerateLearningObject,
 } from "@/lib/supabase/learning-client";
 import { createClient } from "@/lib/supabase/client";
+import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
 
 const detailSchema = z.object({
   id: z.uuid(),
   type: learningObjectTypeSchema,
+  cause_effect_direction: causeEffectDirectionSchema.nullable(),
+  cause: z.string().nullable(),
+  effect: z.string().nullable(),
   prompt: z.string(),
   answer: z.string(),
   accepted_answers: z.array(z.string()),
@@ -81,7 +85,7 @@ const revisionSchema = z.object({
 type Detail = z.infer<typeof detailSchema>;
 
 const DETAIL_SELECT: string = `
-  id, type, prompt, answer, accepted_answers, explanation, hint, misconception,
+  id, type, cause_effect_direction, cause, effect, prompt, answer, accepted_answers, explanation, hint, misconception,
   importance, estimated_difficulty, ai_confidence, validation_status,
   validation_issues, source_page_start, source_page_end, source_excerpt,
   source_chunk_ids, grounding_status, grounding_flags, grounding_checked_at,
@@ -137,6 +141,9 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
       await editLearningObject({
         objectId: detail.id,
         type: detail.type,
+        direction: detail.cause_effect_direction,
+        cause: detail.cause,
+        effect: detail.effect,
         prompt: detail.prompt,
         answer: detail.answer,
         acceptedAnswers: acceptedAnswers.split("\n").map((value) => value.trim()).filter(Boolean),
@@ -215,7 +222,7 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap gap-2">
-              <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : "Cloze"}</Badge>
+              <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : detail.type === "cloze" ? "Cloze" : "Cause/Effect"}</Badge>
               <Badge>{detail.status}</Badge>
               <Badge>{detail.validation_status}</Badge>
               <Badge>{groundingStatusLabel(detail.grounding_status)}</Badge>
@@ -238,10 +245,11 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
 
       <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-3">
-          <FieldSelect label="形式" value={detail.type} onChange={(value) => setDetail({ ...detail, type: learningObjectTypeSchema.parse(value) })} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }]} />
+          <FieldSelect label="形式" value={detail.type} onChange={(value) => { const type = learningObjectTypeSchema.parse(value); setDetail({ ...detail, type, cause_effect_direction: type === "cause_effect" ? detail.cause_effect_direction ?? "cause_to_effect" : null, cause: type === "cause_effect" ? detail.cause : null, effect: type === "cause_effect" ? detail.effect : null }); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }]} />
           <FieldSelect label="重要度" value={detail.importance} onChange={(value) => setDetail({ ...detail, importance: knowledgeImportanceSchema.parse(value) })} options={["essential", "important", "standard", "advanced", "excluded"].map((value) => ({ value, label: value }))} />
           <FieldSelect label="状態" value={detail.status === "deleted" ? "needs_review" : detail.status} onChange={(value) => setDetail({ ...detail, status: learningObjectStatusSchema.parse(value) })} options={["draft", "needs_review", "approved", "hidden"].map((value) => ({ value, label: value }))} />
         </div>
+        {detail.type === "cause_effect" && <div className="grid gap-4 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-3"><FieldSelect label="出題方向" value={detail.cause_effect_direction ?? "cause_to_effect"} onChange={(value) => setDetail({ ...detail, cause_effect_direction: causeEffectDirectionSchema.parse(value) })} options={[{ value: "cause_to_effect", label: "原因 → 結果" }, { value: "effect_to_cause", label: "結果 → 原因" }]} /><Field label="原因" value={detail.cause ?? ""} onChange={(value) => setDetail({ ...detail, cause: value || null })} /><Field label="結果" value={detail.effect ?? ""} onChange={(value) => setDetail({ ...detail, effect: value || null })} /></div>}
         <Field label={detail.type === "cloze" ? "問題文（空欄は{{blank}}）" : "問題文"} value={detail.prompt} onChange={(value) => setDetail({ ...detail, prompt: value })} multiline />
         <Field label="答え" value={detail.answer} onChange={(value) => setDetail({ ...detail, answer: value })} />
         <Field label="許容解答（1行1件）" value={acceptedAnswers} onChange={setAcceptedAnswers} multiline />
@@ -293,6 +301,7 @@ const regenerationOptions = [
   { value: "full", label: "全体を再生成" },
   { value: "force_atomic_qa", label: "Atomic Q&A" },
   { value: "force_cloze", label: "Cloze" },
+  { value: "force_cause_effect", label: "Cause/Effect" },
   { value: "prompt_only", label: "問題文だけ改善" },
   { value: "explanation_only", label: "解説だけ改善" },
 ] as const;

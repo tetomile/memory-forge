@@ -272,3 +272,11 @@ Do not require all settings up front.
 判断は`question_route_decisions`へversion、理由、taxonomy/profile snapshot、fallback、duplicate action、工程状態とともに保存する。approved、user-edited、user-confirmed、reviewed問題は上書きせず、明示操作でも別candidateを作る。生成は既存provider、Zod、provenance、Grounding、未承認保存、user approvalを通る。詳細は[P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md)を正とする。
 
 **P6-P1-02 status: implementation complete; final local verification is recorded separately. Next: P6-P1-03 Cause/Effect Learning Objects.**
+
+## P6-P1-03 Cause/Effect Learning Objects — implemented 2026-07-14
+
+`cause_effect`は`cause-effect-v1`のversioned schemaで、`cause_to_effect | effect_to_cause`、cause、effect、短答互換のprompt/answer、accepted answers、説明、PDF document/chunk/page/excerpt、server由来generation provenanceを保持する。`question-router-v2`はconfirmed/safe taxonomyだけでなく、根拠文章中の単一かつ明示的な因果表現を必須とする。因果根拠なし、方向曖昧、関連・相関のみ、複数因果ではAtomic Q&Aへ縮退し、理由を保存する。generic courseは自動選択せず、明示的因果根拠があるmanual overrideだけを許す。
+
+provider出力はZod、provenance、単一因果・方向・回答漏洩・cause/effect支持・accepted answer支持を検証する。専用Grounding flagsはweak/ambiguousへ決定論的に写像され、`approved && grounded`以外は学習キューへ入らない。UIは推奨理由、manual type/direction、因果構造、元PDF根拠を表示し、回答後だけcause/effectを開示する。Study、Feedback、FSRS、Daily Prescription、Dashboard/metricsは既存経路を再利用し、FSRS scheduling式は変更しない。検証は[P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md)を正とする。
+
+**P6-P1-03 status: implementation complete; final local verification is recorded separately. Next: P6-P1-04 Compare/Contrast Learning Objects.**

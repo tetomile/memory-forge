@@ -9,6 +9,7 @@ import {
   questionRouteApiResultSchema,
   type QuestionRouteApiResult,
 } from "@/features/question-router/schema";
+import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
 
 const processResultSchema = z.object({
   knowledgeItemId: z.uuid(),
@@ -26,7 +27,7 @@ const errorSchema = z.object({ error: z.string() });
 
 export async function processLearningObject(
   knowledgeItemId: string,
-  options: { manualOverride?: z.infer<typeof learningObjectTypeSchema> | null; explicitRegeneration?: boolean } = {},
+  options: { manualOverride?: z.infer<typeof learningObjectTypeSchema> | null; manualDirection?: z.infer<typeof causeEffectDirectionSchema> | null; explicitRegeneration?: boolean } = {},
 ) {
   const response = await fetch("/api/learning-objects/process", {
     method: "POST",
@@ -34,6 +35,7 @@ export async function processLearningObject(
     body: JSON.stringify({
       knowledgeItemId,
       manualOverride: options.manualOverride ?? null,
+      manualDirection: options.manualDirection ?? null,
       explicitRegeneration: options.explicitRegeneration ?? false,
     }),
   });
@@ -48,11 +50,12 @@ export async function previewQuestionRoute(
   knowledgeItemId: string,
   manualOverride: z.infer<typeof learningObjectTypeSchema> | null = null,
   originalQuestionType: z.infer<typeof learningObjectTypeSchema> | null = null,
+  manualDirection: z.infer<typeof causeEffectDirectionSchema> | null = null,
 ): Promise<QuestionRouteApiResult> {
   const response = await fetch("/api/learning-objects/route", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ knowledgeItemId, manualOverride, originalQuestionType }),
+    body: JSON.stringify({ knowledgeItemId, manualOverride, originalQuestionType, manualDirection }),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorSchema.safeParse(body).data?.error ?? "問題形式を判定できませんでした");
@@ -77,6 +80,9 @@ export async function actOnLearningObjects(
 export type LearningObjectEdit = {
   objectId: string;
   type: z.infer<typeof learningObjectTypeSchema>;
+  direction: z.infer<typeof causeEffectDirectionSchema> | null;
+  cause: string | null;
+  effect: string | null;
   prompt: string;
   answer: string;
   acceptedAnswers: string[];

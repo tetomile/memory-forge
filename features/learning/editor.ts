@@ -8,9 +8,13 @@ import type {
   LearningObjectType,
 } from "@/features/learning/schema";
 import type { KnowledgeExtractionCandidate } from "@/features/knowledge/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
 
 export type EditableLearningObjectInput = {
   type: LearningObjectType;
+  direction?: CauseEffectDirection | null;
+  cause?: string | null;
+  effect?: string | null;
   prompt: string;
   answer: string;
   acceptedAnswers: readonly string[];
@@ -30,6 +34,10 @@ export function learningObjectActionUpdate(action: "approve" | "hide" | "delete"
 export function learningObjectEditUpdate(input: EditableLearningObjectInput) {
   return {
     type: input.type,
+    schema_version: input.type === "cause_effect" ? "cause-effect-v1" as const : "learning-object-v1" as const,
+    cause_effect_direction: input.type === "cause_effect" ? input.direction ?? null : null,
+    cause: input.type === "cause_effect" ? input.cause?.trim() || null : null,
+    effect: input.type === "cause_effect" ? input.effect?.trim() || null : null,
     prompt: input.prompt.trim(),
     normalized_prompt: normalizePrompt(input.prompt),
     answer: input.answer.trim(),

@@ -150,3 +150,13 @@ Historical P6-04 record: at that point P6-07 was unimplemented. P6-07 is now imp
 - [x] Route snapshot precedes generation and distinguishes generation, Grounding, and duplicate outcomes. Existing provider, Zod, provenance, Grounding, and approval flow are retained.
 - [x] UI shows recommendation, Japanese reasons, taxonomy/fallback/duplicate state, one-run override, generation, and explicit regeneration.
 - [x] Owner-only RLS, cross-user route/object/RPC/Storage denial, content-free events, event isolation, Unit/Integration tests, and quality gates are recorded in [P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md).
+
+### P6-P1-03 — Cause/Effect Learning Objects
+
+- [x] `cause_effect` has a versioned Zod schema with direction, cause, effect, accepted answers, explanation, exact PDF document/chunk/page/excerpt provenance, and bounded generation provenance.
+- [x] `question-router-v2` selects Cause/Effect only for appropriate confirmed/safe taxonomy plus one explicit causal relation; missing, ambiguous, association-only, and multiple evidence falls back to Atomic with typed reasons.
+- [x] Provider output is structured and Zod-validated; deterministic quality rejects unsupported cause/effect, wrong direction/answer, unsupported variants, answer leak, and multiple claims.
+- [x] Dedicated Grounding flags map to weak/ambiguous states; only owner `approved && grounded` objects enter Study, Prescription, and FSRS.
+- [x] Knowledge UI supports recommendation, manual Atomic/Cloze/Cause-Effect, direction, reasons, duplicate protection, generation, and explicit regeneration. List/detail and answer reveal display direction, cause/effect, explanation, PDF/pages/excerpt.
+- [x] Existing Feedback, four-rating FSRS, due scheduling, Prescription completion, Dashboard/type metrics, Sample Course, Generic, Atomic, and Cloze paths remain compatible; no new Product Event name is introduced.
+- [x] Fresh Migration, both directions, 2-user RLS/RPC/Storage/source-mixing denial, event isolation, Unit/Integration tests, and quality gates are recorded in [P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md).

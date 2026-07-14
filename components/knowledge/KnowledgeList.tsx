@@ -35,6 +35,7 @@ import {
   questionRouteReasonLabelsJa,
 } from "@/features/question-router/router";
 import type { QuestionRouteApiResult } from "@/features/question-router/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
 import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
 import {
   knowledgeCategorySchema,
@@ -158,6 +159,7 @@ export function KnowledgeList() {
   const [taxonomyAssignments, setTaxonomyAssignments] = useState<KnowledgeItemTaxonomyAssignment[]>([]);
   const [taxonomyFilter, setTaxonomyFilter] = useState<MedicalTaxonomyFilter>(() => medicalTaxonomyFilterSchema.parse({}));
   const [routePreviews, setRoutePreviews] = useState<Record<string, QuestionRouteApiResult>>({});
+  const [causeEffectDirections, setCauseEffectDirections] = useState<Record<string, CauseEffectDirection>>({});
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -286,12 +288,14 @@ export function KnowledgeList() {
     }
   }
 
-  async function previewQuestions(item: KnowledgeItemRow, manualOverride: "atomic_qa" | "cloze" | null = null) {
+  async function previewQuestions(item: KnowledgeItemRow, manualOverride: "atomic_qa" | "cloze" | "cause_effect" | null = null) {
     setBusyId(item.id);
     setError(null);
     try {
-      const route = await previewQuestionRoute(item.id, manualOverride, routePreviews[item.id]?.selectedQuestionType ?? null);
+      const direction = manualOverride === "cause_effect" ? causeEffectDirections[item.id] ?? null : null;
+      const route = await previewQuestionRoute(item.id, manualOverride, routePreviews[item.id]?.selectedQuestionType ?? null, direction);
       setRoutePreviews((current) => ({ ...current, [item.id]: route }));
+      if (route.causeEffectDirection) setCauseEffectDirections((current) => ({ ...current, [item.id]: route.causeEffectDirection! }));
     } catch (generationError: unknown) {
       setError(generationError instanceof Error ? generationError.message : "問題形式を判定できませんでした");
     } finally {
@@ -305,7 +309,7 @@ export function KnowledgeList() {
     setBusyId(item.id);
     setError(null);
     try {
-      await processLearningObject(item.id, { manualOverride: route.manualOverride, explicitRegeneration });
+      await processLearningObject(item.id, { manualOverride: route.manualOverride, manualDirection: route.causeEffectDirection, explicitRegeneration });
       await load();
       setRoutePreviews((current) => {
         const next = { ...current };
@@ -477,9 +481,12 @@ export function KnowledgeList() {
                           {routePreview.reasonCodes.map((reason) => <li key={reason}>{questionRouteReasonLabelsJa[reason]}</li>)}
                         </ul>
                         <p className="mt-2 text-[10px] text-sky-800">分類: {routePreview.usedTaxonomy ? `${routePreview.taxonomyVersion}を使用` : "未使用"} · フォールバック: {routePreview.usedFallback ? "あり" : "なし"}{routePreview.requiresHumanReview ? " · 人による確認を推奨" : ""}</p>
+                        {routePreview.causeEffectDirection && <p className="mt-2 text-[11px] font-semibold text-sky-950">方向: {routePreview.causeEffectDirection === "cause_to_effect" ? "原因 → 結果" : "結果 → 原因"}</p>}
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button className={`button-secondary min-h-9 px-3 py-1 text-xs ${routePreview.manualOverride === "atomic_qa" ? "ring-2 ring-sky-400" : ""}`} type="button" disabled={busy} onClick={() => void previewQuestions(item, "atomic_qa")}>Atomic Q&amp;Aへ変更</button>
                           <button className={`button-secondary min-h-9 px-3 py-1 text-xs ${routePreview.manualOverride === "cloze" ? "ring-2 ring-sky-400" : ""}`} type="button" disabled={busy} onClick={() => void previewQuestions(item, "cloze")}>Clozeへ変更</button>
+                          <select className="form-input min-h-9 w-auto px-2 py-1 text-xs" aria-label="Cause/Effect方向" value={causeEffectDirections[item.id] ?? routePreview.causeEffectDirection ?? "cause_to_effect"} onChange={(event) => setCauseEffectDirections((current) => ({ ...current, [item.id]: event.target.value === "effect_to_cause" ? "effect_to_cause" : "cause_to_effect" }))}><option value="cause_to_effect">原因 → 結果</option><option value="effect_to_cause">結果 → 原因</option></select>
+                          <button className={`button-secondary min-h-9 px-3 py-1 text-xs ${routePreview.manualOverride === "cause_effect" ? "ring-2 ring-sky-400" : ""}`} type="button" disabled={busy} onClick={() => void previewQuestions(item, "cause_effect")}>Cause/Effectへ変更</button>
                           <button className="button-primary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void generateQuestions(item, routePreview.duplicateAction === "explicit_regeneration_required")}>
                             {busy ? <LoaderCircle className="animate-spin" size={14} /> : <Sparkles size={14} />}
                             {routePreview.duplicateAction === "explicit_regeneration_required" ? "候補として明示再生成" : routePreview.duplicateAction === "reuse_existing" || routePreview.duplicateAction === "skip_duplicate" ? "既存問題を使用" : "この形式で生成"}
@@ -633,8 +640,8 @@ function pageLabel(item: KnowledgeItemRow): string {
     : `${item.source_page_start}–${item.source_page_end}`;
 }
 
-function questionTypeLabel(type: "atomic_qa" | "cloze"): string {
-  return type === "atomic_qa" ? "Atomic Q&A" : "Cloze（穴埋め）";
+function questionTypeLabel(type: "atomic_qa" | "cloze" | "cause_effect"): string {
+  return type === "atomic_qa" ? "Atomic Q&A" : type === "cloze" ? "Cloze（穴埋め）" : "Cause/Effect（因果）";
 }
 
 function StatusBadge({ status }: { status: KnowledgeItemRow["status"] }) {

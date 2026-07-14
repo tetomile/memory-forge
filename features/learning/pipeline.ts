@@ -29,6 +29,8 @@ import type {
   LearningObjectDuplicateLink,
   PersistableLearningObject,
 } from "@/features/learning/types";
+import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
+import { GENERATION_PROVENANCE_SCHEMA_VERSION } from "@/features/cause-effect/schema";
 
 export interface LearningObjectRepository {
   getKnowledgeSource(knowledgeItemId: string): Promise<LearningKnowledgeSource | null>;
@@ -81,6 +83,8 @@ export async function processLearningObjectForKnowledgeItem(input: {
   detector?: LearningObjectDuplicateDetector;
   idFactory?: () => string;
   forceType?: LearningObjectType;
+  causeEffectDirection?: CauseEffectDirection;
+  generationProvenance?: GenerationProvenance;
 }): Promise<LearningObjectProcessingResult> {
   const source = await requireApprovedSource(input.repository, input.knowledgeItemId);
   const job = await input.repository.getOrCreateJob(source.id);
@@ -119,6 +123,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       source,
       purpose: "initial",
       ...(input.forceType ? { forceType: input.forceType } : {}),
+      ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
     });
     step = "validating_learning_objects";
     await input.repository.updateJob(job.id, {
@@ -137,6 +142,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       regenerationOfId: null,
       regenerationScope: null,
       isRegenerationCandidate: false,
+      generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
     });
     step = "persisting_learning_objects";
     await input.repository.replaceCheckpointObjects(checkpoint.id, objects);
@@ -181,6 +187,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
 export async function regenerateLearningObjectCandidate(input: {
   objectId: string;
   scope: Exclude<RegenerationScope, "knowledge_item">;
+  generationProvenance?: GenerationProvenance;
   repository: LearningObjectRepository;
   provider: LearningContentProvider;
   idFactory?: () => string;
@@ -189,7 +196,8 @@ export async function regenerateLearningObjectCandidate(input: {
   if (!context) throw new LearningObjectPipelineError("問題が見つかりません", "regenerating_learning_object", input.objectId);
   const forceType = input.scope === "force_atomic_qa"
     ? "atomic_qa" as const
-    : input.scope === "force_cloze" ? "cloze" as const : undefined;
+    : input.scope === "force_cloze" ? "cloze" as const
+      : input.scope === "force_cause_effect" ? "cause_effect" as const : undefined;
   const raw = await input.provider.regenerateLearningObject({
     source: context.source,
     existing: context.object,
@@ -215,6 +223,7 @@ export async function regenerateLearningObjectCandidate(input: {
     regenerationOfId: context.object.id,
     regenerationScope: input.scope,
     isRegenerationCandidate: true,
+    generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
   });
   await input.repository.insertRegenerationCandidates(objects);
   return objects[0]?.id ?? "";
@@ -223,6 +232,8 @@ export async function regenerateLearningObjectCandidate(input: {
 export async function regenerateKnowledgeItemCandidates(input: {
   knowledgeItemId: string;
   forceType?: LearningObjectType;
+  causeEffectDirection?: CauseEffectDirection;
+  generationProvenance?: GenerationProvenance;
   repository: LearningObjectRepository;
   provider: LearningContentProvider;
   idFactory?: () => string;
@@ -233,6 +244,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
     source,
     purpose: "knowledge_item_regeneration",
     ...(input.forceType ? { forceType: input.forceType } : {}),
+    ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
   });
   const validations = await validateCandidates(input.provider, source, candidates);
   const objects = materializeCandidates({
@@ -244,6 +256,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
     regenerationOfId: null,
     regenerationScope: "knowledge_item",
     isRegenerationCandidate: true,
+    generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
   });
   await input.repository.insertRegenerationCandidates(objects);
   return objects.map((object) => object.id);
@@ -266,6 +279,7 @@ async function generateGroundedCandidates(input: {
   source: LearningKnowledgeSource;
   purpose: "initial" | "knowledge_item_regeneration";
   forceType?: LearningObjectType;
+  causeEffectDirection?: CauseEffectDirection;
 }): Promise<LearningObjectCandidate[]> {
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -273,11 +287,16 @@ async function generateGroundedCandidates(input: {
       source: input.source,
       purpose: input.purpose,
       ...(input.forceType ? { forceType: input.forceType } : {}),
+      ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
     });
     try {
       const candidates = parseAndGroundLearningObjects(raw, input.source);
       if (input.forceType && candidates.some((candidate) => candidate.type !== input.forceType)) {
         throw new Error("指定した問題形式と構造化出力が一致しません");
+      }
+      if (input.forceType === "cause_effect" && input.causeEffectDirection
+        && candidates.some((candidate) => candidate.direction !== input.causeEffectDirection)) {
+        throw new Error("指定したCause/Effect方向と構造化出力が一致しません");
       }
       return candidates;
     } catch (error: unknown) {
@@ -313,6 +332,7 @@ function materializeCandidates(input: {
   regenerationOfId: string | null;
   regenerationScope: RegenerationScope | null;
   isRegenerationCandidate: boolean;
+  generationProvenance: GenerationProvenance;
 }): PersistableLearningObject[] {
   const validationById = new Map(input.validations.results.map((result) => [result.localId, result]));
   const now = new Date().toISOString();
@@ -340,6 +360,11 @@ function materializeCandidates(input: {
       generationItemId: input.generationItemId,
       providerItemKey: candidate.localId,
       type: candidate.type,
+      schemaVersion: candidate.schemaVersion,
+      direction: candidate.direction,
+      cause: candidate.cause,
+      effect: candidate.effect,
+      generationProvenance: input.generationProvenance,
       prompt: candidate.prompt,
       normalizedPrompt: normalizePrompt(candidate.prompt),
       answer: candidate.answer,
@@ -418,6 +443,10 @@ function preserveRegenerationScope(
     return {
       ...candidate,
       type: existing.type,
+      schemaVersion: existing.schemaVersion ?? "learning-object-v1",
+      direction: existing.direction ?? null,
+      cause: existing.cause ?? null,
+      effect: existing.effect ?? null,
       answer: existing.answer,
       acceptedAnswers: existing.acceptedAnswers,
       explanation: existing.explanation,
@@ -431,6 +460,10 @@ function preserveRegenerationScope(
     return {
       ...candidate,
       type: existing.type,
+      schemaVersion: existing.schemaVersion ?? "learning-object-v1",
+      direction: existing.direction ?? null,
+      cause: existing.cause ?? null,
+      effect: existing.effect ?? null,
       prompt: existing.prompt,
       answer: existing.answer,
       acceptedAnswers: existing.acceptedAnswers,
@@ -441,6 +474,17 @@ function preserveRegenerationScope(
     };
   }
   return candidate;
+}
+
+function defaultGenerationProvenance(): GenerationProvenance {
+  return {
+    schemaVersion: GENERATION_PROVENANCE_SCHEMA_VERSION,
+    providerId: "unspecified",
+    modelId: "unspecified",
+    promptVersion: "learning-object-cause-effect-v1",
+    routerVersion: null,
+    routeDecisionId: null,
+  };
 }
 
 function userSafeLearningError(error: unknown): string {

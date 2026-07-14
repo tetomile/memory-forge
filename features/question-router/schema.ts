@@ -15,8 +15,10 @@ import {
   medicalTaxonomyAssignmentSourceSchema,
   medicalTaxonomyReviewStatusSchema,
 } from "@/features/medical-taxonomy/schema";
+import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
+import { causalEvidenceStatusValues } from "@/features/cause-effect/validation";
 
-export const QUESTION_ROUTER_VERSION = "question-router-v1" as const;
+export const QUESTION_ROUTER_VERSION = "question-router-v2" as const;
 
 export const questionRouteReasonCodeSchema = z.enum([
   "user_preference",
@@ -31,6 +33,14 @@ export const questionRouteReasonCodeSchema = z.enum([
   "generic_mode_fallback",
   "unsupported_future_type",
   "duplicate_type_avoided",
+  "causal_relationship_supported",
+  "mechanism_relationship",
+  "cause_to_effect_preferred",
+  "effect_to_cause_preferred",
+  "causal_evidence_missing",
+  "causal_direction_ambiguous",
+  "association_only",
+  "cause_effect_fallback_to_atomic",
 ]);
 
 export const duplicateControlActionSchema = z.enum([
@@ -79,6 +89,11 @@ export const questionRouteInputSchema = z.object({
   taxonomyAssignments: z.array(routerTaxonomyAssignmentSchema),
   existingObjects: z.array(routerExistingObjectSchema),
   manualOverride: learningObjectTypeSchema.nullable().default(null),
+  manualDirection: causeEffectDirectionSchema.nullable().default(null),
+  causalEvidence: z.object({
+    status: z.enum(causalEvidenceStatusValues),
+    direction: causeEffectDirectionSchema.nullable(),
+  }).default({ status: "missing", direction: null }),
 });
 
 export const questionRouteResultSchema = z.object({
@@ -95,12 +110,14 @@ export const questionRouteResultSchema = z.object({
   duplicateAction: duplicateControlActionSchema.nullable(),
   existingLearningObjectId: z.uuid().nullable(),
   manualOverride: learningObjectTypeSchema.nullable(),
+  causeEffectDirection: causeEffectDirectionSchema.nullable(),
 });
 
 export const questionRouteRequestSchema = z.object({
   knowledgeItemId: z.uuid(),
   manualOverride: learningObjectTypeSchema.nullable().default(null),
   originalQuestionType: learningObjectTypeSchema.nullable().default(null),
+  manualDirection: causeEffectDirectionSchema.nullable().default(null),
 });
 
 export const questionGenerationRequestSchema = questionRouteRequestSchema.extend({
@@ -113,6 +130,6 @@ export const questionRouteApiResultSchema = questionRouteResultSchema.extend({
 
 export type QuestionRouteReasonCode = z.infer<typeof questionRouteReasonCodeSchema>;
 export type DuplicateControlAction = z.infer<typeof duplicateControlActionSchema>;
-export type QuestionRouteInput = z.infer<typeof questionRouteInputSchema>;
+export type QuestionRouteInput = z.input<typeof questionRouteInputSchema>;
 export type QuestionRouteResult = z.infer<typeof questionRouteResultSchema>;
 export type QuestionRouteApiResult = z.infer<typeof questionRouteApiResultSchema>;

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { normalizeLearningText } from "@/features/learning/quality";
 import { learningObjectStatusSchema, learningObjectValidationStatusSchema } from "@/features/learning/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
+import { detectCausalEvidence, expectedCauseEffectAnswer, hasExplicitCausalLink, hasLexicalSupport } from "@/features/cause-effect/validation";
 
 export const groundingStatusSchema = z.enum([
   "grounded",
@@ -26,6 +28,12 @@ export const groundingQualityFlagSchema = z.enum([
   "validation_failed",
   "unapproved",
   "user_edited_after_check",
+  "missing_cause_support",
+  "missing_effect_support",
+  "missing_causal_support",
+  "ambiguous_causal_direction",
+  "association_not_causation",
+  "multiple_causal_claims",
 ]);
 
 export type GroundingQualityFlag = z.infer<typeof groundingQualityFlagSchema>;
@@ -46,6 +54,10 @@ export type GroundingInput = {
   status: z.infer<typeof learningObjectStatusSchema>;
   duplicateCandidate: boolean;
   userEditedAfterCheck: boolean;
+  type?: "atomic_qa" | "cloze" | "cause_effect";
+  direction?: CauseEffectDirection | null;
+  cause?: string | null;
+  effect?: string | null;
 };
 
 export type GroundingResult = {
@@ -57,9 +69,9 @@ const STATUS_PRIORITY: ReadonlyArray<{ flags: readonly GroundingQualityFlag[]; s
   { flags: ["missing_source_document", "missing_source_chunk"], status: "missing_source" },
   { flags: ["chunk_document_mismatch", "invalid_page_range"], status: "page_mismatch" },
   { flags: ["answer_leak"], status: "answer_leak" },
-  { flags: ["ambiguous_accepted_answers"], status: "ambiguous_answer" },
+  { flags: ["ambiguous_accepted_answers", "ambiguous_causal_direction"], status: "ambiguous_answer" },
   { flags: ["duplicate_candidate"], status: "duplicate_candidate" },
-  { flags: ["excerpt_mismatch", "answer_not_supported"], status: "weak_evidence" },
+  { flags: ["excerpt_mismatch", "answer_not_supported", "missing_cause_support", "missing_effect_support", "missing_causal_support", "association_not_causation", "multiple_causal_claims"], status: "weak_evidence" },
   { flags: ["validation_failed", "unapproved", "user_edited_after_check"], status: "needs_human_review" },
 ];
 
@@ -91,6 +103,19 @@ export function evaluateGrounding(input: GroundingInput): GroundingResult {
   if (input.validationStatus !== "valid") flags.add("validation_failed");
   if (input.status !== "approved") flags.add("unapproved");
   if (input.userEditedAfterCheck) flags.add("user_edited_after_check");
+  if (input.type === "cause_effect") {
+    const causal = detectCausalEvidence(input.sourceExcerpt);
+    if (!input.cause || !hasLexicalSupport(evidence, input.cause)) flags.add("missing_cause_support");
+    if (!input.effect || !hasLexicalSupport(evidence, input.effect)) flags.add("missing_effect_support");
+    if (causal.status === "missing" || !input.cause || !input.effect || !hasExplicitCausalLink(input.sourceExcerpt, input.cause, input.effect)) flags.add("missing_causal_support");
+    if (causal.status === "ambiguous" || !input.direction) flags.add("ambiguous_causal_direction");
+    if (causal.status === "association_only") flags.add("association_not_causation");
+    if (causal.status === "multiple") flags.add("multiple_causal_claims");
+    if (input.direction && input.cause && input.effect
+      && normalizeLearningText(input.answer) !== normalizeLearningText(expectedCauseEffectAnswer(input.direction, input.cause, input.effect))) {
+      flags.add("ambiguous_causal_direction");
+    }
+  }
 
   const qualityFlags = [...flags].sort();
   return { qualityFlags, groundingStatus: deriveGroundingStatus(qualityFlags) };
@@ -130,6 +155,12 @@ export function groundingQualityFlagLabel(flag: GroundingQualityFlag): string {
     validation_failed: "問題の検証が完了していません",
     unapproved: "ユーザー承認前です",
     user_edited_after_check: "編集後のため再検証が必要です",
+    missing_cause_support: "原因を根拠文章で確認できません",
+    missing_effect_support: "結果を根拠文章で確認できません",
+    missing_causal_support: "因果関係を根拠文章で確認できません",
+    ambiguous_causal_direction: "因果方向が曖昧です",
+    association_not_causation: "関連・相関だけで因果は確認できません",
+    multiple_causal_claims: "複数の因果関係が混在しています",
   }[flag];
 }
 

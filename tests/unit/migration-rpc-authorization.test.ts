@@ -37,6 +37,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713190000_phase6_activation_onboarding.sql",
       "20260714200000_phase6_medical_taxonomy.sql",
       "20260714210000_phase6_question_type_router.sql",
+      "20260714220000_phase6_cause_effect_learning_objects.sql",
     ]);
   });
 
@@ -216,5 +217,22 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("lo.knowledge_item_id = new.knowledge_item_id");
     expect(phase6).toContain("revoke all on function public.validate_question_route_decision() from public, anon, authenticated");
     expect(phase6).toContain("when 'question_route_previewed' then p_key in");
+  });
+
+  it("keeps P6-P1-03 Cause/Effect shape, grounding, privileges, and historical router snapshots safe", () => {
+    const phase6 = migration("20260714220000_phase6_cause_effect_learning_objects.sql");
+    expect(phase6).toContain("alter type public.learning_object_type add value if not exists 'cause_effect'");
+    expect(phase6).toContain("learning_objects_cause_effect_shape");
+    expect(phase6).toContain("learning_objects_generation_provenance_shape");
+    expect(phase6).toContain("router_version in ('question-router-v1', 'question-router-v2')");
+    expect(phase6).toContain("question_route_decisions_cause_effect_direction");
+    expect(phase6).toContain("missing_cause_support");
+    expect(phase6).toContain("association_not_causation");
+    expect(phase6).toContain("create or replace function public.apply_cause_effect_grounding()");
+    expect(phase6).toContain("security definer");
+    expect(phase6).toContain("create or replace function public.capture_learning_object_revision()");
+    expect(phase6).toContain("'causeEffectDirection', old.cause_effect_direction");
+    expect(phase6).toContain("grant insert (schema_version, cause_effect_direction, cause, effect, generation_provenance)");
+    expect(phase6).toContain("revoke all on function public.apply_cause_effect_grounding() from public, anon, authenticated");
   });
 });

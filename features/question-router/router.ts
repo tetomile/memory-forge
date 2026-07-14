@@ -15,9 +15,13 @@ const CLOZE_KINDS = new Set([
   "severity_classification", "numeric_threshold", "contraindication", "adverse_effect",
 ]);
 const ATOMIC_KINDS = new Set([
-  "physiology_relationship", "mechanism_pathophysiology", "differential_diagnosis",
+  "differential_diagnosis",
   "test_selection", "test_interpretation", "treatment_principle", "initial_management",
   "complication", "prognosis",
+]);
+const CAUSE_EFFECT_KINDS = new Set([
+  "physiology_relationship", "mechanism_pathophysiology", "etiology_risk_factor",
+  "adverse_effect", "complication", "treatment_principle",
 ]);
 const ATOMIC_TASKS = new Set([
   "explain_mechanism", "interpret_data", "build_differential", "choose_next_test",
@@ -27,7 +31,10 @@ const FUTURE_KINDS = new Set(["etiology_risk_factor", "first_line_treatment", "p
 const FUTURE_TASKS = new Set(["recognize_pattern"]);
 
 const REASON_ORDER: readonly QuestionRouteReasonCode[] = [
-  "user_preference", "numeric_recall", "definition_recall", "exact_fact_recall",
+  "user_preference", "causal_relationship_supported", "mechanism_relationship",
+  "cause_to_effect_preferred", "effect_to_cause_preferred", "causal_evidence_missing",
+  "causal_direction_ambiguous", "association_only", "cause_effect_fallback_to_atomic",
+  "numeric_recall", "definition_recall", "exact_fact_recall",
   "short_answer_expected", "mechanism_explanation", "interpretation_required",
   "explanation_required", "unsupported_future_type", "duplicate_type_avoided",
   "taxonomy_missing", "generic_mode_fallback",
@@ -40,10 +47,21 @@ export function routeQuestionType(rawInput: QuestionRouteInput): QuestionRouteRe
   const longOrMultiPoint = input.hasMultiplePoints || input.descriptionLength > 320 || input.sourceExcerptLength > 480;
   let selected: LearningObjectType = "atomic_qa";
   let usedFallback = false;
+  let causeEffectDirection = input.causalEvidence.direction;
 
   if (input.manualOverride) {
-    selected = input.manualOverride;
     reasons.add("user_preference");
+    if (input.manualOverride === "cause_effect" && input.causalEvidence.status !== "supported") {
+      selected = "atomic_qa";
+      usedFallback = true;
+      addCausalFallbackReason(input.causalEvidence.status, reasons);
+    } else {
+      selected = input.manualOverride;
+      if (selected === "cause_effect") {
+        causeEffectDirection = input.manualDirection ?? input.causalEvidence.direction;
+        addCausalSuccessReasons(causeEffectDirection, reasons);
+      }
+    }
   } else if (input.generationPreference === "recall_focused") {
     selected = longOrMultiPoint ? "atomic_qa" : "cloze";
     reasons.add("user_preference");
@@ -58,10 +76,18 @@ export function routeQuestionType(rawInput: QuestionRouteInput): QuestionRouteRe
     const asksFutureType = kind.some((code) => FUTURE_KINDS.has(code)) || task.some((code) => FUTURE_TASKS.has(code));
     const asksAtomic = kind.some((code) => ATOMIC_KINDS.has(code)) || task.some((code) => ATOMIC_TASKS.has(code));
     const asksCloze = kind.some((code) => CLOZE_KINDS.has(code)) || task.includes("recall_fact");
+    const asksCauseEffect = kind.some((code) => CAUSE_EFFECT_KINDS.has(code)) || task.includes("explain_mechanism");
     if (asksFutureType) {
       selected = "atomic_qa";
       reasons.add("unsupported_future_type");
       reasons.add("explanation_required");
+    } else if (asksCauseEffect && input.causalEvidence.status === "supported" && !longOrMultiPoint) {
+      selected = "cause_effect";
+      addCausalSuccessReasons(causeEffectDirection, reasons);
+    } else if (asksCauseEffect && input.causalEvidence.status !== "supported") {
+      selected = "atomic_qa";
+      usedFallback = true;
+      addCausalFallbackReason(input.causalEvidence.status, reasons);
     } else if (asksAtomic || longOrMultiPoint) {
       selected = "atomic_qa";
       if (kind.includes("mechanism_pathophysiology") || task.includes("explain_mechanism")) reasons.add("mechanism_explanation");
@@ -94,7 +120,7 @@ export function routeQuestionType(rawInput: QuestionRouteInput): QuestionRouteRe
   return questionRouteResultSchema.parse({
     routerVersion: QUESTION_ROUTER_VERSION,
     selectedQuestionType: duplicate.selectedQuestionType,
-    alternativeQuestionTypes: [duplicate.selectedQuestionType === "atomic_qa" ? "cloze" : "atomic_qa"],
+    alternativeQuestionTypes: (["atomic_qa", "cloze", "cause_effect"] as const).filter((type) => type !== duplicate.selectedQuestionType),
     reasonCodes: REASON_ORDER.filter((reason) => reasons.has(reason)),
     taxonomyVersion: effective.codes.size > 0 ? MEDICAL_TAXONOMY_VERSION : null,
     usedTaxonomy: effective.codes.size > 0,
@@ -105,6 +131,7 @@ export function routeQuestionType(rawInput: QuestionRouteInput): QuestionRouteRe
     duplicateAction: duplicate.action,
     existingLearningObjectId: duplicate.existingLearningObjectId,
     manualOverride: input.manualOverride,
+    causeEffectDirection: duplicate.selectedQuestionType === "cause_effect" ? causeEffectDirection : null,
   });
 }
 
@@ -169,7 +196,28 @@ export const questionRouteReasonLabelsJa: Record<QuestionRouteReasonCode, string
   generic_mode_fallback: "汎用ルールへフォールバック",
   unsupported_future_type: "将来形式が適切なため現時点ではAtomic Q&Aを使用",
   duplicate_type_avoided: "同形式の重複を避け別形式を選択",
+  causal_relationship_supported: "根拠文章に明示的な因果関係がある",
+  mechanism_relationship: "機序・因果関係の想起に適する",
+  cause_to_effect_preferred: "原因から結果を答える方向を推奨",
+  effect_to_cause_preferred: "結果から原因を答える方向を推奨",
+  causal_evidence_missing: "明示的な因果根拠がない",
+  causal_direction_ambiguous: "因果方向が一意に定まらない",
+  association_only: "関連・相関だけで因果は確認できない",
+  cause_effect_fallback_to_atomic: "Cause/Effectの根拠不足によりAtomic Q&Aを使用",
 };
+
+function addCausalSuccessReasons(direction: QuestionRouteResult["causeEffectDirection"], reasons: Set<QuestionRouteReasonCode>) {
+  reasons.add("causal_relationship_supported");
+  reasons.add("mechanism_relationship");
+  reasons.add(direction === "effect_to_cause" ? "effect_to_cause_preferred" : "cause_to_effect_preferred");
+}
+
+function addCausalFallbackReason(status: NonNullable<QuestionRouteInput["causalEvidence"]>["status"], reasons: Set<QuestionRouteReasonCode>) {
+  if (status === "association_only") reasons.add("association_only");
+  else if (status === "ambiguous" || status === "multiple") reasons.add("causal_direction_ambiguous");
+  else reasons.add("causal_evidence_missing");
+  reasons.add("cause_effect_fallback_to_atomic");
+}
 
 export function duplicateControlLabelJa(action: DuplicateControlAction | null): string {
   if (action === null) return "同じKnowledge Itemの既存問題なし";

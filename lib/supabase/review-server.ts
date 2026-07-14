@@ -15,11 +15,16 @@ import type {
 } from "@/features/review/types";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import { groundingQualityFlagSchema, groundingStatusSchema } from "@/features/grounding/quality";
+import { learningObjectTypeSchema } from "@/features/learning/schema";
+import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
 
 const objectRowSchema = z.object({
   id: z.uuid(),
   knowledge_item_id: z.uuid(),
-  type: z.enum(["atomic_qa", "cloze"]),
+  type: learningObjectTypeSchema,
+  cause_effect_direction: causeEffectDirectionSchema.nullable(),
+  cause: z.string().nullable(),
+  effect: z.string().nullable(),
   prompt: z.string(),
   answer: z.string(),
   accepted_answers: z.array(z.string()),
@@ -266,7 +271,7 @@ export class SupabaseReviewRepository {
   private async loadOwnedApprovedObjects(): Promise<ApprovedLearningObject[]> {
     const { data, error } = await this.supabase
       .from("learning_objects")
-      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
+      .select("id, knowledge_item_id, type, cause_effect_direction, cause, effect, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
       .eq("status", "approved")
       .eq("grounding_status", "grounded");
     if (error) throw new Error(`承認済み問題を取得できませんでした: ${error.message}`);
@@ -279,7 +284,7 @@ export class SupabaseReviewRepository {
     if (ids.length === 0) return [];
     const { data, error } = await this.supabase
       .from("learning_objects")
-      .select("id, knowledge_item_id, type, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
+      .select("id, knowledge_item_id, type, cause_effect_direction, cause, effect, prompt, answer, accepted_answers, explanation, hint, misconception, importance, source_document_id, source_page_start, source_page_end, source_excerpt, status, grounding_status, grounding_flags, grounding_checked_at")
       .in("id", ids)
       .eq("status", "approved")
       .eq("grounding_status", "grounded");
@@ -317,6 +322,7 @@ export class SupabaseReviewRepository {
       return [{
         id: row.id, courseId: course.id, courseTitle: course.title, chapter: knowledgeRow.hierarchy_path[0] || knowledgeRow.title || "未分類", sourceDocumentId: row.source_document_id,
         sourceFilename: document.filename, type: row.type, prompt: row.prompt, answer: row.answer,
+        causeEffectDirection: row.cause_effect_direction, cause: row.cause, effect: row.effect,
         acceptedAnswers: row.accepted_answers, explanation: row.explanation, hint: row.hint,
         misconception: row.misconception, importance: row.importance, sourcePageStart: row.source_page_start,
         sourcePageEnd: row.source_page_end, sourceExcerpt: row.source_excerpt,

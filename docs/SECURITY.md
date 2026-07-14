@@ -116,3 +116,11 @@ Onboarding state has owner-only select and no direct authenticated mutation gran
 - Only confirmed taxonomy or a suggested `deterministic_backfill` is effective. Rejected and unsafe suggested assignments cannot steer generation.
 - Approved, user-edited, user-confirmed, and reviewed Learning Objects are never overwritten. Explicit regeneration creates an unapproved candidate.
 - Router events use an event-specific primitive allowlist and never contain PDF/source text, prompts, answers, user answers, paths, credentials, or arbitrary error text. Event failure cannot fail generation.
+
+## P6-P1-03 Cause/Effect controls
+
+- Cause/Effect uses the existing owner-scoped `learning_objects` table, RLS, provenance trigger, private Storage bucket, and short-lived signed URL route. The browser supplies neither a user ID nor a service-role credential.
+- The shape constraint forbids partial Cause/Effect rows and forbids cause/effect fields on Atomic/Cloze. `generation_provenance` is bounded metadata and excludes PDF/source text, prompts, answers, user answers, paths, and secrets.
+- PDF text remains untrusted data. Taxonomy never proves causation: explicit cause/effect support, one causal marker, direction/answer agreement, and association-only/multiple-claim rejection are checked before approval and by Grounding.
+- Weak or ambiguous causal objects cannot enter `create_study_session`, which still requires owner, `approved`, and `grounded`. Foreign revalidation, session insertion, source mixing, route decision, and signed URL access are denied in both user directions.
+- Existing Product Event names are reused with `question_type = cause_effect`; event failure cannot roll back generation, approval, Grounding, review, or FSRS state.

@@ -6,6 +6,7 @@ import type {
   LearningObjectValidationStatus,
   RegenerationScope,
 } from "@/features/learning/schema";
+import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
 
 export type LearningKnowledgeSource = {
   id: string;
@@ -31,6 +32,7 @@ export type LearningKnowledgeSource = {
 export type LearningObjectGenerationInput = {
   source: LearningKnowledgeSource;
   forceType?: LearningObjectType;
+  causeEffectDirection?: CauseEffectDirection;
   purpose: "initial" | "knowledge_item_regeneration";
 };
 
@@ -43,6 +45,11 @@ export type ExistingLearningObject = {
   id: string;
   knowledgeItemId: string;
   type: LearningObjectType;
+  schemaVersion?: "learning-object-v1" | "cause-effect-v1";
+  direction?: CauseEffectDirection | null;
+  cause?: string | null;
+  effect?: string | null;
+  generationProvenance?: GenerationProvenance;
   prompt: string;
   answer: string;
   acceptedAnswers: string[];
@@ -74,6 +81,11 @@ export type PersistableLearningObject = {
   generationItemId: string | null;
   providerItemKey: string;
   type: LearningObjectType;
+  schemaVersion: "learning-object-v1" | "cause-effect-v1";
+  direction: CauseEffectDirection | null;
+  cause: string | null;
+  effect: string | null;
+  generationProvenance: GenerationProvenance;
   prompt: string;
   normalizedPrompt: string;
   answer: string;

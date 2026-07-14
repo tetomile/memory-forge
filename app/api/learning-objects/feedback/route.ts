@@ -10,6 +10,7 @@ import { isSameOriginRequest } from "@/lib/http/security";
 import { createClient } from "@/lib/supabase/server";
 import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackProductEventBestEffort } from "@/lib/product-events/server";
+import { learningObjectTypeSchema } from "@/features/learning/schema";
 
 const objectIdSchema = z.object({ objectId: z.uuid() });
 const toggleRequestSchema = z.object({
@@ -160,7 +161,7 @@ const databaseFeedbackRowSchema = z.object({
   study_session_id: z.uuid().nullable(),
   review_log_id: z.uuid().nullable(),
   course_id: z.uuid(),
-  learning_object_type: z.enum(["atomic_qa", "cloze"]),
+  learning_object_type: learningObjectTypeSchema,
   learning_object_status: z.enum(["draft", "needs_review", "approved", "hidden", "deleted"]),
   grounding_status: z.enum(["grounded", "weak_evidence", "ambiguous_answer", "page_mismatch", "missing_source", "duplicate_candidate", "answer_leak", "needs_human_review"]),
   user_edited: z.boolean(),
