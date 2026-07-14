@@ -59,6 +59,7 @@ export type LearningObjectProcessingResult = {
   status: "completed" | "needs_review";
   progress: number;
   generatedCount: number;
+  learningObjectIds: string[];
 };
 
 export class LearningObjectPipelineError extends Error {
@@ -79,6 +80,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
   provider: LearningContentProvider;
   detector?: LearningObjectDuplicateDetector;
   idFactory?: () => string;
+  forceType?: LearningObjectType;
 }): Promise<LearningObjectProcessingResult> {
   const source = await requireApprovedSource(input.repository, input.knowledgeItemId);
   const job = await input.repository.getOrCreateJob(source.id);
@@ -99,6 +101,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       status: checkpoint.status,
       progress: 100,
       generatedCount: 0,
+      learningObjectIds: [],
     };
   }
 
@@ -115,6 +118,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       provider: input.provider,
       source,
       purpose: "initial",
+      ...(input.forceType ? { forceType: input.forceType } : {}),
     });
     step = "validating_learning_objects";
     await input.repository.updateJob(job.id, {
@@ -158,6 +162,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       status: finalStatus,
       progress: 100,
       generatedCount: objects.length,
+      learningObjectIds: objects.map((object) => object.id),
     };
   } catch (error: unknown) {
     const message = userSafeLearningError(error);

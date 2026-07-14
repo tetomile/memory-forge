@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LearningContentProvider } from "@/features/ai/provider";
 import { mayReplaceGeneratedObjects } from "@/features/learning/editor";
+import { routeQuestionType } from "@/features/question-router/router";
 import {
   processLearningObjectForKnowledgeItem,
   regenerateLearningObjectCandidate,
@@ -177,6 +178,24 @@ class MemoryRepository implements LearningObjectRepository {
 }
 
 describe("Learning Object pipeline integration", () => {
+  it("passes the routed Atomic/Cloze type through structured generation and unapproved persistence", async () => {
+    const repository = new MemoryRepository();
+    const provider = new FakeProvider();
+    const knowledge = source("60000000-0000-4000-8000-000000000000", "血圧");
+    repository.sources.set(knowledge.id, knowledge);
+    const route = routeQuestionType({
+      learningMode: "medicine", examType: "cbt", learnerLevel: "intermediate", generationPreference: "balanced",
+      category: "definition", importance: "essential", descriptionLength: 20, sourceExcerptLength: 60,
+      hasMultiplePoints: false, existingObjects: [], manualOverride: null,
+      taxonomyAssignments: [{ dimension: "knowledge_kind", code: "definition", assignmentRole: "primary", assignmentSource: "user", reviewStatus: "confirmed" }],
+    });
+    const result = await processLearningObjectForKnowledgeItem({ knowledgeItemId: knowledge.id, repository, provider, forceType: route.selectedQuestionType });
+    expect(route.selectedQuestionType).toBe("cloze");
+    expect(result.learningObjectIds).toHaveLength(1);
+    expect(repository.objects[0]).toMatchObject({ type: "cloze", sourceDocumentId: documentId });
+    expect(repository.objects[0]?.status).not.toBe("approved");
+  });
+
   it("persists structured Atomic Q&A/Cloze with provenance and needs_review", async () => {
     const repository = new MemoryRepository();
     const provider = new FakeProvider();

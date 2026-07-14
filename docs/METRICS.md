@@ -123,3 +123,7 @@ P6-07 adds typed onboarding/sample events. Only onboarding/sample versions, sele
 ## P6-P1-01 taxonomy observations
 
 Implemented events are `medical_taxonomy_viewed`, `medical_taxonomy_assignment_added`, `medical_taxonomy_assignment_confirmed`, `medical_taxonomy_assignment_rejected`, and `medical_taxonomy_filter_applied`. The only properties are taxonomy version, dimension, term code, assignment source, review status, and filter count. Domain assignments—not Product Events—are the source of truth. Classified/unclassified and dimension counts describe coverage, never mastery or learning outcome.
+
+## P6-P1-02 routing observations
+
+Implemented events are `question_route_previewed`, `question_route_overridden`, `learning_object_generation_started`, `learning_object_generation_completed`, and `learning_object_generation_failed`. Allowed properties are limited by event to router version, selected/original type, one reason code, taxonomy/fallback booleans, generation count, and coarse error category. `question_route_decisions` and Learning Objects are authoritative; events do not decide routing, duplicate policy, approval, Grounding, or FSRS.

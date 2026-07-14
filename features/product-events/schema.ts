@@ -46,6 +46,11 @@ export const productEventNames = [
   "medical_taxonomy_assignment_confirmed",
   "medical_taxonomy_assignment_rejected",
   "medical_taxonomy_filter_applied",
+  "question_route_previewed",
+  "question_route_overridden",
+  "learning_object_generation_started",
+  "learning_object_generation_completed",
+  "learning_object_generation_failed",
 ] as const;
 
 export const productEventNameSchema = z.enum(productEventNames);
@@ -120,6 +125,11 @@ export const productEventPropertyKeys = [
   "assignment_source",
   "review_status",
   "filter_count",
+  "router_version",
+  "selected_question_type",
+  "original_question_type",
+  "used_taxonomy",
+  "used_fallback",
 ] as const;
 export type ProductEventPropertyKey = (typeof productEventPropertyKeys)[number];
 export type ProductEventProperties = Record<string, z.infer<typeof primitivePropertySchema>>;
@@ -171,6 +181,11 @@ const propertyAllowlistByEvent: Record<ProductEventName, ReadonlySet<string>> = 
   medical_taxonomy_assignment_confirmed: new Set(["taxonomy_version", "dimension", "term_code", "assignment_source", "review_status"]),
   medical_taxonomy_assignment_rejected: new Set(["taxonomy_version", "dimension", "term_code", "assignment_source", "review_status"]),
   medical_taxonomy_filter_applied: new Set(["taxonomy_version", "dimension", "term_code", "review_status", "filter_count"]),
+  question_route_previewed: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback", "generation_count"]),
+  question_route_overridden: new Set(["router_version", "selected_question_type", "original_question_type", "reason_code", "used_taxonomy", "used_fallback"]),
+  learning_object_generation_started: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback"]),
+  learning_object_generation_completed: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback", "generation_count"]),
+  learning_object_generation_failed: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback", "error_category"]),
 };
 
 const forbiddenKeyPattern = /(email|e-mail|name|pdf|file|path|url|excerpt|content|prompt|answer|comment|goal|token|secret|key|ip|agent|device_id|cookie|fingerprint|text|body)/i;

@@ -5,6 +5,10 @@ import {
   regenerationScopeSchema,
 } from "@/features/learning/schema";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
+import {
+  questionRouteApiResultSchema,
+  type QuestionRouteApiResult,
+} from "@/features/question-router/schema";
 
 const processResultSchema = z.object({
   knowledgeItemId: z.uuid(),
@@ -13,20 +17,47 @@ const processResultSchema = z.object({
   status: z.enum(["completed", "needs_review"]),
   progress: z.number().min(0).max(100),
   generatedCount: z.number().int().nonnegative(),
+  learningObjectIds: z.array(z.uuid()).optional(),
+  route: questionRouteApiResultSchema.optional(),
+  outcome: z.enum(["generated", "duplicate_skipped"]).optional(),
 });
 
 const errorSchema = z.object({ error: z.string() });
 
-export async function processLearningObject(knowledgeItemId: string) {
+export async function processLearningObject(
+  knowledgeItemId: string,
+  options: { manualOverride?: z.infer<typeof learningObjectTypeSchema> | null; explicitRegeneration?: boolean } = {},
+) {
   const response = await fetch("/api/learning-objects/process", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ knowledgeItemId }),
+    body: JSON.stringify({
+      knowledgeItemId,
+      manualOverride: options.manualOverride ?? null,
+      explicitRegeneration: options.explicitRegeneration ?? false,
+    }),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorSchema.safeParse(body).data?.error ?? "問題生成に失敗しました");
   const parsed = processResultSchema.safeParse(body);
   if (!parsed.success) throw new Error("問題生成結果の形式が不正です");
+  return parsed.data;
+}
+
+export async function previewQuestionRoute(
+  knowledgeItemId: string,
+  manualOverride: z.infer<typeof learningObjectTypeSchema> | null = null,
+  originalQuestionType: z.infer<typeof learningObjectTypeSchema> | null = null,
+): Promise<QuestionRouteApiResult> {
+  const response = await fetch("/api/learning-objects/route", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ knowledgeItemId, manualOverride, originalQuestionType }),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(errorSchema.safeParse(body).data?.error ?? "問題形式を判定できませんでした");
+  const parsed = questionRouteApiResultSchema.safeParse(body);
+  if (!parsed.success) throw new Error("問題形式の判定結果が不正です");
   return parsed.data;
 }
 

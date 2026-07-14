@@ -36,6 +36,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713180000_phase6_product_events.sql",
       "20260713190000_phase6_activation_onboarding.sql",
       "20260714200000_phase6_medical_taxonomy.sql",
+      "20260714210000_phase6_question_type_router.sql",
     ]);
   });
 
@@ -202,5 +203,18 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("Active taxonomy term not found");
     expect(phase6).toContain("grant execute on function public.backfill_own_medical_taxonomy_assignments() to authenticated");
     expect(phase6).not.toMatch(/grant execute[^;]+to anon/);
+  });
+
+  it("keeps P6-P1-02 route decisions owner-scoped and rejects cross-Knowledge-Item object links", () => {
+    const phase6 = migration("20260714210000_phase6_question_type_router.sql");
+    expect(phase6).toContain("create table public.question_route_decisions");
+    expect(phase6).toContain("alter table public.question_route_decisions enable row level security");
+    expect(phase6).toContain("user_id = (select auth.uid())");
+    expect(phase6).toContain("public.owns_course(course_id)");
+    expect(phase6).toContain("public.owns_knowledge_item(knowledge_item_id)");
+    expect(phase6).toContain("create or replace function public.validate_question_route_decision()");
+    expect(phase6).toContain("lo.knowledge_item_id = new.knowledge_item_id");
+    expect(phase6).toContain("revoke all on function public.validate_question_route_decision() from public, anon, authenticated");
+    expect(phase6).toContain("when 'question_route_previewed' then p_key in");
   });
 });

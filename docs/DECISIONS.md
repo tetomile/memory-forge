@@ -123,3 +123,9 @@ P6-07 stores only path, last displayed step, sample choice and dismiss/resume/ve
 ## D-030 — Medical taxonomy is versioned metadata, not the generic model or a mastery score
 
 `medical-v1`を医学courseへ加算し、generic category、PDF provenance、Grounding、FSRSを置き換えない。明確なlegacy mappingだけを決定論的にbackfillし、曖昧な対応はsuggested、未知は未分類とする。confirmed user decisionは再処理で上書きしない。医学taxonomyは新規問題選定の控えめなtie-breakerには使えるが、dueやFSRS内部値、習熟度を変更・推定しない。
+
+## D-031 — Question routing is versioned, deterministic, and overwrite-safe
+
+`question-router-v1`はmanual override、profile preference、confirmed taxonomy、安全な決定論的backfill、legacy category、generic fallbackの順で実装済み形式だけを選ぶ。exam typeは補助理由に限り、PDFにない内容を加えない。未実装の高度形式が適切な場合はAtomic Q&Aへ縮退し理由を残す。
+
+route decisionは生成前に保存する。approved、user-edited、user-confirmed、reviewed問題は自動置換せず、明示再生成も別candidateにする。Product Eventは判断の正ではなく、失敗してもdomain処理を失敗させない。

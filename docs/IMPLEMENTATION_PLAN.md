@@ -173,3 +173,11 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 - Fresh reset、実2-user RLS/RPC、inactive term、primary制約、Product Event isolation、Unit/Integration/Migration testを完了。詳細は[P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md)。
 
 **次:** P6-P1-02 Question-type Router。Cause/EffectやCompare/Contrastの新問題形式自体はまだ実装しない。
+
+### P6-P1-02 — Question-type Router（実装完了、検証記録あり）
+
+- `question-router-v1`の決定論的Atomic/Cloze選択、理由、confirmed/safe deterministic taxonomy優先、legacy/generic fallback、1回限りoverrideを追加。
+- owner-only route snapshot、工程別status、duplicate protection、別candidateによる明示再生成、既存provider/Zod/Grounding/未承認保存へ接続。
+- Knowledge Item UI、privacy-safe Product Events、Unit/Integration/Fresh Supabase 2-user verifierを追加。結果は[P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md)。
+
+**次:** P6-P1-03 Cause/Effect Learning Objects。P6-P1-02では未実装future typeを追加していない。

@@ -264,3 +264,11 @@ Do not require all settings up front.
 既存categoryの決定論的backfill、13件Sample Courseのversioned分類、Knowledge Item一覧/問題詳細/Dashboard summary、AND/OR filter、privacy-safe Product Events、医学新規問題のexam-aware tie-breakerを実装した。due/overdue/FSRS、generic course、新問題形式、LLM自動分類、Generation Router、prompt/model完全versioningは変更していない。検証は[P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md)を正とする。
 
 **P6-P1-01 status: implemented and locally verified. Next: P6-P1-02 Question-type Router.**
+
+## P6-P1-02 Question-type Router — implemented 2026-07-14
+
+`question-router-v1`は、今回のmanual override、course profile、confirmed taxonomy、安全な`deterministic_backfill`、legacy category、generic fallbackの順で、実装済み`atomic_qa | cloze`だけを決定論的に選ぶ。未確認のgeneration suggestionは使わず、rejectedは無視する。未実装のCause/Effect、Compare/Contrast、Sequence Recall、caseが適切でもAtomic Q&Aへ縮退し、`unsupported_future_type`と確認要否を残す。
+
+判断は`question_route_decisions`へversion、理由、taxonomy/profile snapshot、fallback、duplicate action、工程状態とともに保存する。approved、user-edited、user-confirmed、reviewed問題は上書きせず、明示操作でも別candidateを作る。生成は既存provider、Zod、provenance、Grounding、未承認保存、user approvalを通る。詳細は[P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md)を正とする。
+
+**P6-P1-02 status: implementation complete; final local verification is recorded separately. Next: P6-P1-03 Cause/Effect Learning Objects.**

@@ -34,6 +34,8 @@ describe("privacy-safe Product Event schema", () => {
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "sample_course_created", properties: { sample_version: 1, count: 13 } })).success).toBe(false);
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "medical_taxonomy_assignment_added", properties: { taxonomy_version: "medical-v1", dimension: "knowledge_kind", term_code: "definition", assignment_source: "user", review_status: "confirmed" } })).success).toBe(true);
     expect(productEventInputSchema.safeParse(validEvent({ eventName: "medical_taxonomy_viewed", properties: { taxonomy_version: "medical-v1", source_excerpt: "forbidden" } })).success).toBe(false);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "question_route_previewed", properties: { router_version: "question-router-v1", selected_question_type: "cloze", reason_code: "definition_recall", used_taxonomy: true, used_fallback: false, generation_count: 0 } })).success).toBe(true);
+    expect(productEventInputSchema.safeParse(validEvent({ eventName: "learning_object_generation_failed", properties: { router_version: "question-router-v1", selected_question_type: "atomic_qa", reason_code: "explanation_required", used_taxonomy: false, used_fallback: true, error_category: "generation", prompt: "forbidden" } })).success).toBe(false);
   });
 
   it("rejects nested data, payloads, PII-like keys, URLs, and free text", () => {

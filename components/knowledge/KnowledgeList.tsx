@@ -30,6 +30,11 @@ import {
   type MedicalTaxonomyTerm,
 } from "@/features/medical-taxonomy/schema";
 import { productEventIdempotencyKey } from "@/features/product-events/schema";
+import {
+  duplicateControlLabelJa,
+  questionRouteReasonLabelsJa,
+} from "@/features/question-router/router";
+import type { QuestionRouteApiResult } from "@/features/question-router/schema";
 import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
 import {
   knowledgeCategorySchema,
@@ -42,8 +47,8 @@ import {
   updateKnowledgeItem,
 } from "@/lib/supabase/knowledge-client";
 import {
+  previewQuestionRoute,
   processLearningObject,
-  regenerateLearningObject,
 } from "@/lib/supabase/learning-client";
 import { createClient } from "@/lib/supabase/client";
 
@@ -152,6 +157,7 @@ export function KnowledgeList() {
   const [taxonomyTerms, setTaxonomyTerms] = useState<MedicalTaxonomyTerm[]>([]);
   const [taxonomyAssignments, setTaxonomyAssignments] = useState<KnowledgeItemTaxonomyAssignment[]>([]);
   const [taxonomyFilter, setTaxonomyFilter] = useState<MedicalTaxonomyFilter>(() => medicalTaxonomyFilterSchema.parse({}));
+  const [routePreviews, setRoutePreviews] = useState<Record<string, QuestionRouteApiResult>>({});
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -280,15 +286,32 @@ export function KnowledgeList() {
     }
   }
 
-  async function generateQuestions(item: KnowledgeItemRow, regenerate = false) {
+  async function previewQuestions(item: KnowledgeItemRow, manualOverride: "atomic_qa" | "cloze" | null = null) {
     setBusyId(item.id);
     setError(null);
     try {
-      if (regenerate) {
-        await regenerateLearningObject({ target: "knowledge_item", knowledgeItemId: item.id, forceType: null });
-      } else {
-        await processLearningObject(item.id);
-      }
+      const route = await previewQuestionRoute(item.id, manualOverride, routePreviews[item.id]?.selectedQuestionType ?? null);
+      setRoutePreviews((current) => ({ ...current, [item.id]: route }));
+    } catch (generationError: unknown) {
+      setError(generationError instanceof Error ? generationError.message : "問題形式を判定できませんでした");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function generateQuestions(item: KnowledgeItemRow, explicitRegeneration: boolean) {
+    const route = routePreviews[item.id];
+    if (!route) return;
+    setBusyId(item.id);
+    setError(null);
+    try {
+      await processLearningObject(item.id, { manualOverride: route.manualOverride, explicitRegeneration });
+      await load();
+      setRoutePreviews((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
     } catch (generationError: unknown) {
       setError(generationError instanceof Error ? generationError.message : "問題生成に失敗しました");
     } finally {
@@ -415,6 +438,7 @@ export function KnowledgeList() {
             const itemCandidates = candidates.filter((candidate) => candidate.item_a_id === item.id || candidate.item_b_id === item.id);
             const parent = item.parent_id ? itemById.get(item.parent_id) : undefined;
             const busy = busyId === item.id;
+            const routePreview = routePreviews[item.id];
             return (
               <article className={`panel p-5 sm:p-6 ${item.status === "hidden" ? "opacity-65" : ""}`} key={item.id}>
                 <div className="flex flex-wrap items-start gap-4">
@@ -440,6 +464,30 @@ export function KnowledgeList() {
                       <blockquote className="mt-2 text-xs leading-6 text-[var(--ink)]">{item.source_excerpt}</blockquote>
                       <p className="mt-2 text-[10px] text-[var(--faint)]">{item.source_chunk_ids.length} source chunk{item.source_chunk_ids.length === 1 ? "" : "s"}</p>
                     </div>
+                    {routePreview && (
+                      <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-sky-800">Question Router · {routePreview.routerVersion}</p>
+                            <p className="mt-1 text-sm font-semibold">推奨: {questionTypeLabel(routePreview.selectedQuestionType)}</p>
+                          </div>
+                          <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-sky-900">{duplicateControlLabelJa(routePreview.duplicateAction)}</span>
+                        </div>
+                        <ul className="mt-3 list-disc space-y-1 pl-5 text-[11px] leading-5 text-sky-950">
+                          {routePreview.reasonCodes.map((reason) => <li key={reason}>{questionRouteReasonLabelsJa[reason]}</li>)}
+                        </ul>
+                        <p className="mt-2 text-[10px] text-sky-800">分類: {routePreview.usedTaxonomy ? `${routePreview.taxonomyVersion}を使用` : "未使用"} · フォールバック: {routePreview.usedFallback ? "あり" : "なし"}{routePreview.requiresHumanReview ? " · 人による確認を推奨" : ""}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button className={`button-secondary min-h-9 px-3 py-1 text-xs ${routePreview.manualOverride === "atomic_qa" ? "ring-2 ring-sky-400" : ""}`} type="button" disabled={busy} onClick={() => void previewQuestions(item, "atomic_qa")}>Atomic Q&amp;Aへ変更</button>
+                          <button className={`button-secondary min-h-9 px-3 py-1 text-xs ${routePreview.manualOverride === "cloze" ? "ring-2 ring-sky-400" : ""}`} type="button" disabled={busy} onClick={() => void previewQuestions(item, "cloze")}>Clozeへ変更</button>
+                          <button className="button-primary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void generateQuestions(item, routePreview.duplicateAction === "explicit_regeneration_required")}>
+                            {busy ? <LoaderCircle className="animate-spin" size={14} /> : <Sparkles size={14} />}
+                            {routePreview.duplicateAction === "explicit_regeneration_required" ? "候補として明示再生成" : routePreview.duplicateAction === "reuse_existing" || routePreview.duplicateAction === "skip_duplicate" ? "既存問題を使用" : "この形式で生成"}
+                          </button>
+                        </div>
+                        <p className="mt-2 text-[10px] text-sky-800">形式変更は今回の生成だけに適用され、医学分類は変更しません。</p>
+                      </div>
+                    )}
                     {itemCandidates.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {itemCandidates.map((candidate) => (
@@ -453,10 +501,7 @@ export function KnowledgeList() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {item.status === "approved" && (
-                      <>
-                        <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void generateQuestions(item)}><BookMarked size={14} />問題生成</button>
-                        <button className="icon-button" type="button" disabled={busy} aria-label={`${item.title}から問題を再生成`} onClick={() => void generateQuestions(item, true)}><RefreshCw size={15} /></button>
-                      </>
+                      <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void previewQuestions(item)}><BookMarked size={14} />問題形式を確認</button>
                     )}
                     {item.status !== "approved" && (
                       <button className="button-secondary min-h-9 px-3 py-1 text-xs" type="button" disabled={busy} onClick={() => void act(item, "approve")}><Check size={14} />確認</button>
@@ -586,6 +631,10 @@ function pageLabel(item: KnowledgeItemRow): string {
   return item.source_page_start === item.source_page_end
     ? String(item.source_page_start)
     : `${item.source_page_start}–${item.source_page_end}`;
+}
+
+function questionTypeLabel(type: "atomic_qa" | "cloze"): string {
+  return type === "atomic_qa" ? "Atomic Q&A" : "Cloze（穴埋め）";
 }
 
 function StatusBadge({ status }: { status: KnowledgeItemRow["status"] }) {

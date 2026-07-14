@@ -140,3 +140,13 @@ Historical P6-04 record: at that point P6-07 was unimplemented. P6-07 is now imp
 - [x] Dashboard shows classification coverage without calling it mastery. Daily Prescription changes only medical new-item tie-breaking and preserves due/FSRS/generic behavior.
 - [x] Product Events contain only version/dimension/code/source/status/filter count and fail independently from domain writes.
 - [x] Fresh reset, local two-user RLS/RPC/inactive-term/primary/event tests, Unit/Integration/Migration tests, and quality gates are recorded in [P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md](P6_P1_01_MEDICAL_TAXONOMY_VERIFICATION.md).
+
+### P6-P1-02 — Question-type Router
+
+- [x] `question-router-v1` deterministically returns implemented type, alternatives, ordered reason codes, taxonomy/fallback/review flags, and profile snapshots.
+- [x] Confirmed taxonomy outranks safe deterministic backfill; rejected and unsafe suggested assignments do not steer generation; legacy and generic fallbacks remain available.
+- [x] Only Atomic Q&A and Cloze are generated. Future formats safely fall back with `unsupported_future_type`.
+- [x] Duplicate control protects approved, edited, confirmed, and reviewed objects; explicit regeneration creates a separate unapproved candidate.
+- [x] Route snapshot precedes generation and distinguishes generation, Grounding, and duplicate outcomes. Existing provider, Zod, provenance, Grounding, and approval flow are retained.
+- [x] UI shows recommendation, Japanese reasons, taxonomy/fallback/duplicate state, one-run override, generation, and explicit regeneration.
+- [x] Owner-only RLS, cross-user route/object/RPC/Storage denial, content-free events, event isolation, Unit/Integration tests, and quality gates are recorded in [P6_P1_02_QUESTION_ROUTER_VERIFICATION.md](P6_P1_02_QUESTION_ROUTER_VERIFICATION.md).

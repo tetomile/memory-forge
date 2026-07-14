@@ -108,3 +108,11 @@ P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedback、
 - Assignments and Product Events store only taxonomy metadata. PDF text, excerpt, prompt, answer, learner response, patient data, credentials, and Storage paths are not copied.
 
 Onboarding state has owner-only select and no direct authenticated mutation grant. Its state/reservation/reconciliation RPCs use `auth.uid()`, `search_path = ''`, no user ID argument, and reject foreign or non-sample Course links. The sample route accepts only the SHA-256 verified repository template, writes through the caller-scoped client to the existing private owner Storage path, and never exposes a service-role key. Two-user local verification covers state, Course, Document, Learning Object, Storage, and foreign event/RPC denial.
+
+## P6-P1-02 Question Router controls
+
+- Preview and generation derive the user from server-side Supabase Auth and load the Knowledge Item through RLS. No user ID is accepted from the browser.
+- `question_route_decisions` requires matching `auth.uid()`, owned course, and owned Knowledge Item for select/insert/update. Cross-user decision, object, taxonomy RPC, Grounding RPC, and signed PDF URL access are tested in both directions.
+- Only confirmed taxonomy or a suggested `deterministic_backfill` is effective. Rejected and unsafe suggested assignments cannot steer generation.
+- Approved, user-edited, user-confirmed, and reviewed Learning Objects are never overwritten. Explicit regeneration creates an unapproved candidate.
+- Router events use an event-specific primitive allowlist and never contain PDF/source text, prompts, answers, user answers, paths, credentials, or arbitrary error text. Event failure cannot fail generation.

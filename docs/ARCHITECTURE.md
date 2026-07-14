@@ -75,3 +75,7 @@ Route Handlers and server persistence modules call the typed best-effort trackin
 ## P6-P1-01 medical taxonomy boundary
 
 Medical taxonomy is an additive domain module under `features/medical-taxonomy`. Definitions/version and pure backfill/filter/prescription rules are independent from UI and Supabase persistence. The authenticated API uses caller-scoped reads and fixed-search-path owner RPCs; the browser never supplies a user ID. Knowledge, problem detail, dashboard, Sample Course, and Daily Prescription consume this layer without changing provenance, grounding, review state, or FSRS scheduling.
+
+## P6-P1-02 Question Router boundary
+
+`features/question-router` contains only versioned schemas and deterministic routing/duplicate rules. `lib/supabase/question-router-server.ts` loads caller-owned source/profile/taxonomy/object/review metadata and persists a route decision; Route Handlers authenticate and recheck ownership before preview and generation. The browser chooses only a one-run Atomic/Cloze override. Generation remains in the existing learning pipeline/provider and Grounding RPC, while Product Events remain best-effort observations.
