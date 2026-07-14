@@ -22,3 +22,5 @@
 | Over-specialization | Medium | Medium | profile-based architecture while keeping initial messaging narrow |
 
 The Phase 2–5 controls documented in [SECURITY.md](SECURITY.md) are implemented where stated. The Phase 6+ mitigations in this register are planned until implemented and verified.
+
+P6-07 mitigation: the demo is repository-authored and labelled prepared educational material, excludes patient data and clinical decisions, and is copied into the same private owner path/RLS model as normal courses. Remaining release risk: no browser E2E runner; responsive/accessibility traversal is a documented manual check.

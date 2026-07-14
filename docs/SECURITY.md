@@ -97,3 +97,7 @@ P6-01のcourse profile、P6-02のgrounding quality、P6-03のquality feedback、
 - The dashboard has no `SECURITY DEFINER` RPC, no service-role client, and no direct mutation path. Prescription start/recalculation, session operations, feedback, and grounding continue through their existing owner-checking endpoints/RPCs.
 - Dashboard aggregation selects only operational metadata. It excludes raw PDF text, excerpts, prompts, answers, learner answers, comments, passwords, tokens, and secret keys. Recent history is bounded (sessions: 12; logs: 500).
 - Fresh local reset plus P6-02/P6-03/P6-04 two-user verification re-checks the underlying Storage, grounding, feedback, prescription, session, and RPC ownership boundaries. See [P6_05_DASHBOARD_VERIFICATION.md](P6_05_DASHBOARD_VERIFICATION.md).
+
+## P6-07 controls
+
+Onboarding state has owner-only select and no direct authenticated mutation grant. Its state/reservation/reconciliation RPCs use `auth.uid()`, `search_path = ''`, no user ID argument, and reject foreign or non-sample Course links. The sample route accepts only the SHA-256 verified repository template, writes through the caller-scoped client to the existing private owner Storage path, and never exposes a service-role key. Two-user local verification covers state, Course, Document, Learning Object, Storage, and foreign event/RPC denial.

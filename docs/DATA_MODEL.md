@@ -48,3 +48,5 @@ Knowledge Itemの前提・関連はjoin table、チャンク根拠は`knowledge_
 - review logのP6-06 snapshotはLearning Object type、approval/grounding、pre-reveal answer input、previous exposure、immediate relearning、test flagだけであり、Product Eventへユーザー回答を複製しない。TTFV/D1/D7/WVRRはreview logs/sessionsを正とする。
 
 完全なDDLは`supabase/migrations/`内の順序付きSQLを正とする。
+
+`user_onboarding_states` is one row per user and contains only version, selected path, last UX step, owner sample Course, and start/dismiss/resume/completion timestamps. It does not duplicate Activation conditions. `courses.sample_version` has an owner/version uniqueness constraint; the sample uses normal Course cascade and RLS semantics.

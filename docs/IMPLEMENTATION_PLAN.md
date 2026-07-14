@@ -156,3 +156,11 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 ## Phase 10 — Expansion
 
 医学でのrepeat usage、willingness to pay、repeatable acquisition channelをentry gateとして、薬学・看護、資格試験、大学科目、institutional pilotへprofile systemを通じて拡張する。
+
+### P6-07 — Activation onboarding and safe sample course（実装完了）
+
+- Activation Status/domain tablesを正としてtwo-path `/onboarding`、dismiss/resume、Dashboard下部の再開導線を追加した。
+- `20260713190000_phase6_activation_onboarding.sql`でUX-only state、owner-isolated/versioned sample reservation、RLS/RPC、typed Product Eventsを追加。サンプルは個別Course/Document/page chunk/Knowledge Item/approved grounded Learning Object/private PDF copyを作り、重複しない。
+- Fresh reset、two-user RLS/RPC/Storage、13 grounded objects、5 FSRS recall、Activation/TTFV、event-failure isolationを`npm run verify:p6-07:local`で検証。詳細は[P6_07_ONBOARDING_VERIFICATION.md](P6_07_ONBOARDING_VERIFICATION.md)。
+
+**Phase 6 P0全体: 完了。**

@@ -248,3 +248,11 @@ Do not require all settings up front.
 - Grounding calibration using feedback
 - Admin-only quality dashboard
 - Medical preset refinements
+
+#### P6-07 implementation record — 2026-07-14
+
+- `/onboarding` derives one next action and Activation progress from caller-scoped P6-06 domain status, never from Product Events or UX state.
+- Users may choose the existing own-PDF route or a prepared original three-page `循環生理の基礎` demo. The demo is not live AI/extraction; it creates private user-owned Course/Document/Chunk/Knowledge Item/Learning Object rows and a user-prefixed private Storage copy.
+- `user_onboarding_states` stores only version/path/last UX step/sample course/dismiss-resume-completion timestamps. RPCs use `auth.uid()` and fixed search paths; completion is reconciled from Activation only.
+
+**P6-07 status: implemented and locally verified. Phase 6 P0 is complete after its cross-ticket local verification.**

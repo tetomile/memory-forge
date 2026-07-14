@@ -67,3 +67,7 @@ The browser has a single dashboard fetch and invokes existing prescription/sessi
 ## P6-06 product-event boundary
 
 Route Handlers and server persistence modules call the typed best-effort tracking helper only after a core action succeeds. Browser interactions use the same-origin Product Event Route Handler. The helper validates Zod input, invokes the owner-checking RPC, and turns tracking failures into content-free internal diagnostics; upload, generation, approval, prescription, review/FSRS, and feedback outcomes are never rolled back. `product_events` is a first-party observation store, while review logs/states, sessions, prescriptions, feedback, and grounding remain domain sources of truth. Activation Status and retention/WVRR are caller-scoped RPC-backed read APIs for P6-07 reuse; the service-only aggregate is not exposed to Client Components.
+
+## P6-07 onboarding boundary
+
+`features/onboarding/progress.ts` is the only next-step derivation. `/api/onboarding` combines caller-scoped Activation RPC output with minimal document metadata and UX state; Dashboard consumes this API rather than calculating progress itself. `/api/onboarding/sample-course` verifies a fixed demo-PDF hash and creates ordinary owner-scoped records. It does not call an LLM, parse the demo live, or replace the real user-PDF pipeline.

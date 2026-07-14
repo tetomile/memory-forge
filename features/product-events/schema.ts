@@ -33,6 +33,14 @@ export const productEventNames = [
   "quality_feedback_removed",
   "activation_milestone_reached",
   "user_activated",
+  "onboarding_started",
+  "onboarding_path_selected",
+  "onboarding_step_viewed",
+  "onboarding_step_completed",
+  "onboarding_resumed",
+  "onboarding_dismissed",
+  "sample_course_created",
+  "onboarding_completed",
 ] as const;
 
 export const productEventNameSchema = z.enum(productEventNames);
@@ -96,6 +104,11 @@ export const productEventPropertyKeys = [
   "model_id",
   "prompt_version",
   "reused",
+  "onboarding_version",
+  "selected_path",
+  "step",
+  "sample_version",
+  "completed_milestone_count",
 ] as const;
 export type ProductEventPropertyKey = (typeof productEventPropertyKeys)[number];
 export type ProductEventProperties = Record<string, z.infer<typeof primitivePropertySchema>>;
@@ -134,6 +147,14 @@ const propertyAllowlistByEvent: Record<ProductEventName, ReadonlySet<string>> = 
   quality_feedback_removed: new Set(["feedback_type", "question_type"]),
   activation_milestone_reached: new Set(["milestone"]),
   user_activated: new Set(["milestone"]),
+  onboarding_started: new Set(["onboarding_version"]),
+  onboarding_path_selected: new Set(["onboarding_version", "selected_path"]),
+  onboarding_step_viewed: new Set(["onboarding_version", "step"]),
+  onboarding_step_completed: new Set(["onboarding_version", "step", "duration_ms"]),
+  onboarding_resumed: new Set(["onboarding_version", "step"]),
+  onboarding_dismissed: new Set(["onboarding_version", "step"]),
+  sample_course_created: new Set(["sample_version"]),
+  onboarding_completed: new Set(["onboarding_version", "completed_milestone_count"]),
 };
 
 const forbiddenKeyPattern = /(email|e-mail|name|pdf|file|path|url|excerpt|content|prompt|answer|comment|goal|token|secret|key|ip|agent|device_id|cookie|fingerprint|text|body)/i;
@@ -161,7 +182,7 @@ const productEventPropertiesSchema = z.record(z.string().min(1).max(48), primiti
       context.addIssue({ code: "custom", message: "イベント属性が多すぎます" });
     }
     for (const [key, value] of Object.entries(properties)) {
-      if (!basePropertyKeys.has(key) || forbiddenKeyPattern.test(key)) {
+      if (!basePropertyKeys.has(key) || (forbiddenKeyPattern.test(key) && key !== "selected_path")) {
         context.addIssue({ code: "custom", path: [key], message: "許可されていないイベント属性です" });
       }
       if (typeof value === "string" && forbiddenValuePattern.test(value)) {

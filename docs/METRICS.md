@@ -117,3 +117,5 @@ P6-06 connects `study_prescription_viewed`, `study_prescription_started`, `study
 ## P6-05 dashboard boundary (implemented with P6-06 observations)
 
 The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. P6-06 adds bounded view/click observations through an authenticated Route Handler, but copies no raw learning content.
+
+P6-07 adds typed onboarding/sample events. Only onboarding/sample versions, selected path, typed step, duration, and completed-milestone count are permitted; names, paths, content, prompts, answers, goals and identifiers remain prohibited. TTFV remains the first valid P6-06 recall, not an onboarding timer.

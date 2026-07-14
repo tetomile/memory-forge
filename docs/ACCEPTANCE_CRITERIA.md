@@ -125,4 +125,7 @@ P6-06 Product Events is implemented below. P6-07 beta onboarding/sample course r
 - [x] activation milestones, one-time activation, TTFV, timezone D1/D7, and WVRR use authoritative domain records and safe review snapshots.
 - [x] raw-event retention is 180 days with a service-only purge function; user deletion cascades and deleted entities use `SET NULL` references.
 - [x] fresh reset, local two-user RLS/RPC/privacy/idempotency/activation verification, Unit/Integration tests, typecheck, lint, test, and build are recorded in [P6_06_PRODUCT_EVENTS_VERIFICATION.md](P6_06_PRODUCT_EVENTS_VERIFICATION.md).
-- [ ] P6-07 onboarding/sample course is not implemented; Phase 6 P0 is not complete.
+- [x] P6-07 provides an accessible two-path onboarding route, one Activation-derived next action, dismiss/resume, and a Dashboard resume card below the normal Primary Action.
+- [x] Own PDF uses existing upload/process/approval/FSRS paths; the prepared demo is original, private per user, page-preserving, 13-item, approved and deterministically grounded.
+- [x] Fresh migration plus local two-user RLS/RPC/Storage/idempotency/Activation/TTFV verification passed; browser runner is intentionally out of scope and has a manual procedure.
+- [x] Phase 6 P0 is complete.

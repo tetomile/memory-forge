@@ -34,6 +34,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260713160000_phase6_learning_object_feedback.sql",
       "20260713170000_phase6_daily_prescriptions.sql",
       "20260713180000_phase6_product_events.sql",
+      "20260713190000_phase6_activation_onboarding.sql",
     ]);
   });
 
@@ -168,5 +169,19 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("after update of completed_at on public.study_session_items");
     expect(phase6).toContain("revoke all on function public.sync_study_prescription_item_completion() from public");
     expect(phase6).not.toContain("grant execute on function public.save_study_prescription(uuid, date, text, integer, text, text, public.daily_prescription_plan_status, date, integer, integer, integer, integer, integer, integer, integer, integer, integer, jsonb, jsonb, jsonb) to anon");
+  });
+
+  it("keeps P6-07 onboarding state UX-only, owner-isolated, and sample reservation payload-free", () => {
+    const phase6 = migration("20260713190000_phase6_activation_onboarding.sql");
+    expect(phase6).toContain("create table public.user_onboarding_states");
+    expect(phase6).toContain("user_id uuid primary key references auth.users(id) on delete cascade");
+    expect(phase6).toContain("create policy user_onboarding_states_select_own");
+    expect(phase6).toContain("revoke all on table public.user_onboarding_states from anon, authenticated");
+    expect(phase6).toContain("v_user_id uuid := auth.uid()");
+    expect(phase6).toContain("Sample course must belong to the onboarding user");
+    expect(phase6).toContain("Activation state is derived from domain progress");
+    expect(phase6).toContain("create or replace function public.reserve_own_sample_course()");
+    expect(phase6).toContain("pg_advisory_xact_lock");
+    expect(phase6).toContain("grant execute on function public.reserve_own_sample_course() to authenticated");
   });
 });

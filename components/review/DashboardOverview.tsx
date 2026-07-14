@@ -9,6 +9,7 @@ import { actionableDashboardSchema, dashboardPlanStatusCopy, type ActionableDash
 import { dailyPrescriptionReasonLabel } from "@/features/prescription/schema";
 import { productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackClientProductEventBestEffort } from "@/lib/product-events/client";
+import { DashboardOnboardingCard } from "@/components/onboarding/DashboardOnboardingCard";
 
 const errorSchema = z.object({ error: z.string() });
 
@@ -73,6 +74,7 @@ export function DashboardOverview() {
   return <div className="space-y-6">
     {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</div> : null}
     <PrimaryAction data={data} busy={busy} onCreatePlan={createPlan} onStartPrescription={startPrescription} onResume={() => router.push("/review")} />
+    <DashboardOnboardingCard />
 
     {data.courses.length > 0 ? <section className="panel p-5 sm:p-6" aria-labelledby="course-switcher-title">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Active courses</p><h2 id="course-switcher-title" className="mt-1 text-xl font-semibold">教材ごとの優先順位</h2></div>{data.courses.length > 1 ? <p className="text-xs text-[var(--muted)]">進行中セッション、期限超過、負荷、試験日、重要な未学習項目の順で提案します。</p> : null}</div>

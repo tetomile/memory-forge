@@ -115,3 +115,7 @@ P6-05はP6-04の処方、P6-02のgrounding、P6-03のfeedback、Phase 5のFSRS s
 ## D-028 — Product Events are privacy-safe observations with reject-by-default properties
 
 P6-06 uses only first-party Supabase Product Events. They are observations for funnels and navigation, never a substitute for review logs/states, prescriptions, sessions, feedback, or grounding. Event names, version, source, route key, entity IDs, and per-event primitive property allowlists are typed. Unknown, nested, PII-like, URL, content, answer, comment, goal, credential, and fingerprint/cookie properties are rejected rather than silently dropped. The browser has no direct table mutation; server/client helper calls use an `auth.uid()` owner-checking RPC and deterministic idempotency. Tracking is best-effort, raw events are retained 180 days, and only service-role maintenance can purge them. P6-07 may reuse the caller-scoped Activation Status API but does not gain onboarding UI from this ticket.
+
+## D-029 — Onboarding is UX state; Activation is domain state
+
+P6-07 stores only path, last displayed step, sample choice and dismiss/resume/version context. It never mirrors the five Activation conditions. Completion is set only after P6-06 derives Activation from Course/profile, document/job, approved-grounded objects and valid review logs. The prepared demo is original educational-only, non-clinical material cloned into ordinary owner-owned records rather than shared rows.
