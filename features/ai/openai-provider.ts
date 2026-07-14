@@ -8,6 +8,7 @@ import type {
   LearningObjectRegenerationInput,
   LearningObjectValidationInput,
 } from "@/features/learning/types";
+import { getPromptRegistryEntry } from "@/features/generation-versioning/prompt-registry";
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -85,7 +86,7 @@ export class OpenAIKnowledgeProvider implements LearningContentProvider {
 
   async generateLearningObjects(input: LearningObjectGenerationInput): Promise<unknown> {
     return this.requestStructuredOutput({
-      systemPrompt: LEARNING_OBJECT_SYSTEM_PROMPT,
+      systemPrompt: `${LEARNING_OBJECT_SYSTEM_PROMPT}\n\n${getPromptRegistryEntry(input.forceType ?? "atomic_qa").template}`,
       payload: {
         task: input.purpose === "initial" ? "generate_learning_objects" : "regenerate_knowledge_item",
         requestedType: input.forceType ?? "auto",
@@ -117,7 +118,7 @@ export class OpenAIKnowledgeProvider implements LearningContentProvider {
 
   async regenerateLearningObject(input: LearningObjectRegenerationInput): Promise<unknown> {
     return this.requestStructuredOutput({
-      systemPrompt: LEARNING_OBJECT_SYSTEM_PROMPT,
+      systemPrompt: `${LEARNING_OBJECT_SYSTEM_PROMPT}\n\n${getPromptRegistryEntry(input.forceType ?? input.existing.type).template}`,
       payload: {
         task: "regenerate_single_learning_object",
         scope: input.scope,

@@ -6,7 +6,8 @@ import type {
   LearningObjectValidationStatus,
   RegenerationScope,
 } from "@/features/learning/schema";
-import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
+import type { GenerationProvenance } from "@/features/generation-versioning/schema";
 import type {
   ComparisonAxis,
   ComparisonDifference,

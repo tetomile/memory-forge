@@ -29,8 +29,11 @@ import type {
   LearningObjectDuplicateLink,
   PersistableLearningObject,
 } from "@/features/learning/types";
-import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
-import { GENERATION_PROVENANCE_SCHEMA_VERSION } from "@/features/cause-effect/schema";
+import type { CauseEffectDirection } from "@/features/cause-effect/schema";
+import {
+  createGenerationVersionSnapshot,
+  type GenerationVersionContext,
+} from "@/features/generation-versioning/schema";
 import type { ComparisonMode } from "@/features/compare-contrast/schema";
 
 export interface LearningObjectRepository {
@@ -86,7 +89,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
   comparisonMode?: ComparisonMode;
-  generationProvenance?: GenerationProvenance;
+  generationVersionContext?: GenerationVersionContext;
 }): Promise<LearningObjectProcessingResult> {
   const source = await requireApprovedSource(input.repository, input.knowledgeItemId);
   const job = await input.repository.getOrCreateJob(source.id);
@@ -145,7 +148,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       regenerationOfId: null,
       regenerationScope: null,
       isRegenerationCandidate: false,
-      generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
+      generationVersionContext: input.generationVersionContext ?? defaultGenerationVersionContext(),
     });
     step = "persisting_learning_objects";
     await input.repository.replaceCheckpointObjects(checkpoint.id, objects);
@@ -190,7 +193,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
 export async function regenerateLearningObjectCandidate(input: {
   objectId: string;
   scope: Exclude<RegenerationScope, "knowledge_item">;
-  generationProvenance?: GenerationProvenance;
+  generationVersionContext?: GenerationVersionContext;
   repository: LearningObjectRepository;
   provider: LearningContentProvider;
   idFactory?: () => string;
@@ -227,7 +230,7 @@ export async function regenerateLearningObjectCandidate(input: {
     regenerationOfId: context.object.id,
     regenerationScope: input.scope,
     isRegenerationCandidate: true,
-    generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
+    generationVersionContext: input.generationVersionContext ?? defaultGenerationVersionContext(),
   });
   await input.repository.insertRegenerationCandidates(objects);
   return objects[0]?.id ?? "";
@@ -238,7 +241,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
   comparisonMode?: ComparisonMode;
-  generationProvenance?: GenerationProvenance;
+  generationVersionContext?: GenerationVersionContext;
   repository: LearningObjectRepository;
   provider: LearningContentProvider;
   idFactory?: () => string;
@@ -262,7 +265,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
     regenerationOfId: null,
     regenerationScope: "knowledge_item",
     isRegenerationCandidate: true,
-    generationProvenance: input.generationProvenance ?? defaultGenerationProvenance(),
+    generationVersionContext: input.generationVersionContext ?? defaultGenerationVersionContext(),
   });
   await input.repository.insertRegenerationCandidates(objects);
   return objects.map((object) => object.id);
@@ -344,7 +347,7 @@ function materializeCandidates(input: {
   regenerationOfId: string | null;
   regenerationScope: RegenerationScope | null;
   isRegenerationCandidate: boolean;
-  generationProvenance: GenerationProvenance;
+  generationVersionContext: GenerationVersionContext;
 }): PersistableLearningObject[] {
   const validationById = new Map(input.validations.results.map((result) => [result.localId, result]));
   const now = new Date().toISOString();
@@ -382,7 +385,7 @@ function materializeCandidates(input: {
       comparisonAxes: candidate.comparisonAxes,
       expectedSimilarities: candidate.expectedSimilarities,
       expectedDifferences: candidate.expectedDifferences,
-      generationProvenance: input.generationProvenance,
+      generationProvenance: createGenerationVersionSnapshot(candidate.type, input.generationVersionContext),
       prompt: candidate.prompt,
       normalizedPrompt: normalizePrompt(candidate.prompt),
       answer: candidate.answer,
@@ -506,13 +509,12 @@ function preserveRegenerationScope(
   return candidate;
 }
 
-function defaultGenerationProvenance(): GenerationProvenance {
+function defaultGenerationVersionContext(): GenerationVersionContext {
   return {
-    schemaVersion: GENERATION_PROVENANCE_SCHEMA_VERSION,
-    providerId: "unspecified",
-    modelId: "unspecified",
-    promptVersion: "learning-object-cause-effect-v1",
+    provider: "unspecified",
+    model: "unspecified",
     routerVersion: null,
+    taxonomyVersion: null,
     routeDecisionId: null,
   };
 }

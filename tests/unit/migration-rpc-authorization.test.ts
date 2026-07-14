@@ -39,6 +39,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260714210000_phase6_question_type_router.sql",
       "20260714220000_phase6_cause_effect_learning_objects.sql",
       "20260714230000_phase6_compare_contrast_learning_objects.sql",
+      "20260714240000_phase6_minimal_generation_versioning.sql",
     ]);
   });
 

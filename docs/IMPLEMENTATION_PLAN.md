@@ -199,3 +199,13 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 - Fresh reset、3 modes、実Supabase 2-user RLS/RPC/Storage、Study/FSRS/Prescription/Feedback/metrics、P1-01〜03/P6-06/P6-07回帰、全品質ゲートを[P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md](P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md)へ記録する。
 
 **次:** P6-P1-05 Prompt/model version tracking。Sequence Recallとcase形式は未実装。
+
+### P6-P1-05 — Minimal Generation Version Tracking＋Medical Regression Benchmark（実装完了、検証記録あり）
+
+- 新Migrationで既存`learning_objects.generation_provenance`のv1読み取り互換を維持したまま、4形式の`generation-provenance-v2` JSON snapshotと保存後不変triggerを追加。新しいtable/column、generation run基盤、管理画面、外部API測定は追加していない。
+- Prompt registryは`atomic-qa-v1`、`cloze-v1`、`cause-effect-v1`、`compare-contrast-v1`をコードで一元管理し、provider/model、template hash、router/taxonomy/schema/Grounding version、generation statusをserver生成経路で保存する。再生成は従来どおり別candidateであり、approved/userEdited/review済みobjectを自動上書きしない。
+- 問題詳細へ最小の折り畳み生成情報を追加し、Prompt本文や教材本文、回答、credentialを表示・複製しない。
+- `medical-generation-benchmark-v1`の24件のオリジナル教材ケースをfake providerで決定論的に実行する。Atomic/Cloze/Cause→Effect/Effect→Cause/3 Compare mode、因果・比較fallback、answer leak、source不足、duplicate、generic mode、9領域を対象に、Router/fallback/schema/Groundingの集計とcase failure codeを確認する。
+- Fresh reset、`npm run benchmark:medical`、P1-01〜04の主要回帰、typecheck/lint/test/buildの結果は[P6_P1_05_VERSIONING_BENCHMARK_VERIFICATION.md](P6_P1_05_VERSIONING_BENCHMARK_VERIFICATION.md)を正とする。実OpenAI credentialとBrowser E2Eは対象外である。
+
+**Phase 6 P1全体: 完了。** P6-P2へ自動着手しない。

@@ -24,6 +24,10 @@ import {
   learningObjectValidationStatusSchema,
   regenerationScopeSchema,
 } from "@/features/learning/schema";
+import {
+  generationProvenanceSchema,
+  isGenerationVersionSnapshot,
+} from "@/features/generation-versioning/schema";
 import { knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import {
   groundingQualityFlagSchema,
@@ -73,6 +77,8 @@ const detailSchema = z.object({
   grounding_flags: z.array(groundingQualityFlagSchema),
   grounding_checked_at: z.string().nullable(),
   grounding_version: z.number().int().nonnegative(),
+  schema_version: z.enum(["learning-object-v1", "cause-effect-v1", "compare-contrast-v1"]),
+  generation_provenance: generationProvenanceSchema,
   status: learningObjectStatusSchema,
   user_edited: z.boolean(),
   is_regeneration_candidate: z.boolean(),
@@ -97,7 +103,7 @@ const DETAIL_SELECT: string = `
   importance, estimated_difficulty, ai_confidence, validation_status,
   validation_issues, source_page_start, source_page_end, source_excerpt,
   source_chunk_ids, grounding_status, grounding_flags, grounding_checked_at,
-  grounding_version, status, user_edited, is_regeneration_candidate,
+  grounding_version, schema_version, generation_provenance, status, user_edited, is_regeneration_candidate,
   generated_at, updated_at,
   knowledge_item:knowledge_items!learning_objects_knowledge_item_id_fkey(id, title),
   source_document:documents!learning_objects_source_document_id_fkey(filename)
@@ -257,6 +263,19 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
 
       <MedicalTaxonomyBadges knowledgeItemId={detail.knowledge_item.id} />
 
+      <details className="panel p-5 sm:p-6">
+        <summary className="cursor-pointer text-sm font-semibold">生成情報</summary>
+        <dl className="mt-4 grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
+          <GenerationInfo label="問題形式" value={learningObjectTypeLabel(detail.type)} />
+          <GenerationInfo label="生成日時" value={new Date(detail.generated_at).toLocaleString("ja-JP")} />
+          <GenerationInfo label="Provider／Model" value={providerModelLabel(detail.generation_provenance)} />
+          <GenerationInfo label="Prompt version" value={detail.generation_provenance.promptVersion} />
+          <GenerationInfo label="Router version" value={detail.generation_provenance.routerVersion ?? "未使用"} />
+          <GenerationInfo label="Schema version" value={detail.schema_version} />
+          <GenerationInfo label="Grounding version" value={`v${detail.grounding_version}`} />
+        </dl>
+      </details>
+
       <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-3">
           <FieldSelect label="形式" value={detail.type} onChange={(value) => { const type = learningObjectTypeSchema.parse(value); setDetail({ ...detail, type, cause_effect_direction: type === "cause_effect" ? detail.cause_effect_direction ?? "cause_to_effect" : null, cause: type === "cause_effect" ? detail.cause : null, effect: type === "cause_effect" ? detail.effect : null, comparison_mode: type === "compare_contrast" ? detail.comparison_mode ?? "differences_only" : null, subject_a: type === "compare_contrast" ? detail.subject_a : null, subject_b: type === "compare_contrast" ? detail.subject_b : null, comparison_axes: type === "compare_contrast" ? detail.comparison_axes : [], expected_similarities: type === "compare_contrast" ? detail.expected_similarities : [], expected_differences: type === "compare_contrast" ? detail.expected_differences : [] }); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }, { value: "compare_contrast", label: "Compare/Contrast" }]} />
@@ -344,6 +363,20 @@ function CompareContrastEditor({ detail, onChange }: { detail: Detail; onChange:
 
 function Badge({ children }: { children: React.ReactNode }) {
   return <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{children}</span>;
+}
+
+function GenerationInfo({ label, value }: { label: string; value: string }) {
+  return <div><dt className="text-[var(--muted)]">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>;
+}
+
+function learningObjectTypeLabel(type: Detail["type"]): string {
+  return type === "atomic_qa" ? "Atomic Q&A" : type === "cloze" ? "Cloze" : type === "cause_effect" ? "Cause/Effect" : "Compare/Contrast";
+}
+
+function providerModelLabel(provenance: Detail["generation_provenance"]): string {
+  return isGenerationVersionSnapshot(provenance)
+    ? `${provenance.provider}／${provenance.model}`
+    : `${provenance.providerId}／${provenance.modelId}`;
 }
 
 function Field({ label, value, onChange, multiline = false }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean }) {

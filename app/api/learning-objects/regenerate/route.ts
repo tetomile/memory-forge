@@ -15,7 +15,6 @@ import { SupabaseLearningObjectRepository } from "@/lib/supabase/learning-server
 import { createClient } from "@/lib/supabase/server";
 import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackProductEventBestEffort } from "@/lib/product-events/server";
-import { GENERATION_PROVENANCE_SCHEMA_VERSION } from "@/features/cause-effect/schema";
 
 const requestSchema = z.discriminatedUnion("target", [
   z.object({
@@ -46,34 +45,26 @@ export async function POST(request: NextRequest) {
     if (error || !data.user) return NextResponse.json({ error: "ログインが必要です" }, { status: 401 });
     const repository = new SupabaseLearningObjectRepository(supabase);
     const provider = new OpenAIKnowledgeProvider(openAIEnv.apiKey, openAIEnv.model);
-    const isCauseEffect = parsed.data.target === "object"
-      ? parsed.data.scope === "force_cause_effect"
-      : parsed.data.forceType === "cause_effect";
-    const isCompareContrast = parsed.data.target === "object"
-      ? parsed.data.scope === "force_compare_contrast"
-      : parsed.data.forceType === "compare_contrast";
-    const generationProvenance = {
-      schemaVersion: GENERATION_PROVENANCE_SCHEMA_VERSION,
-      providerId: "openai",
-      modelId: openAIEnv.model,
-      promptVersion: isCauseEffect ? "learning-object-cause-effect-v1"
-        : isCompareContrast ? "learning-object-compare-contrast-v1" : "learning-object-v1",
+    const generationVersionContext = {
+      provider: "openai",
+      model: openAIEnv.model,
       routerVersion: null,
+      taxonomyVersion: null,
       routeDecisionId: null,
-    } as const;
+    };
     const ids = parsed.data.target === "object"
       ? [await regenerateLearningObjectCandidate({
           objectId: parsed.data.objectId,
           scope: parsed.data.scope,
           repository,
           provider,
-          generationProvenance,
+          generationVersionContext,
         })]
       : await regenerateKnowledgeItemCandidates({
           knowledgeItemId: parsed.data.knowledgeItemId,
           repository,
           provider,
-          generationProvenance,
+          generationVersionContext,
         ...(parsed.data.forceType ? { forceType: parsed.data.forceType } : {}),
       });
     await trackProductEventBestEffort(supabase, {

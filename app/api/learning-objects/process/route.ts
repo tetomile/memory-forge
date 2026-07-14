@@ -22,7 +22,6 @@ import {
 } from "@/lib/supabase/question-router-server";
 import { SupabaseLearningObjectRepository } from "@/lib/supabase/learning-server";
 import { createClient } from "@/lib/supabase/server";
-import { GENERATION_PROVENANCE_SCHEMA_VERSION } from "@/features/cause-effect/schema";
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "不正な送信元です" }, { status: 403 });
@@ -64,18 +63,13 @@ export async function POST(request: NextRequest) {
     const repository = new SupabaseLearningObjectRepository(supabase);
     const provider = new OpenAIKnowledgeProvider(openAIEnv.apiKey, openAIEnv.model);
     const useCandidateGeneration = parsed.data.explicitRegeneration || route.duplicateAction === "generate_alternative";
-    const generationProvenance = {
-      schemaVersion: GENERATION_PROVENANCE_SCHEMA_VERSION,
-      providerId: "openai",
-      modelId: openAIEnv.model,
-      promptVersion: route.selectedQuestionType === "cause_effect"
-        ? "learning-object-cause-effect-v1"
-        : route.selectedQuestionType === "compare_contrast"
-          ? "learning-object-compare-contrast-v1"
-          : "learning-object-v1",
+    const generationVersionContext = {
+      provider: "openai",
+      model: openAIEnv.model,
       routerVersion: route.routerVersion,
+      taxonomyVersion: route.taxonomyVersion,
       routeDecisionId: route.decisionId,
-    } as const;
+    };
     const result = useCandidateGeneration
       ? null
       : await processLearningObjectForKnowledgeItem({
@@ -85,7 +79,7 @@ export async function POST(request: NextRequest) {
           forceType: route.selectedQuestionType,
           ...(route.causeEffectDirection ? { causeEffectDirection: route.causeEffectDirection } : {}),
           ...(route.comparisonMode ? { comparisonMode: route.comparisonMode } : {}),
-          generationProvenance,
+          generationVersionContext,
         });
     const ids = result?.learningObjectIds ?? await regenerateKnowledgeItemCandidates({
       knowledgeItemId: parsed.data.knowledgeItemId,
@@ -94,7 +88,7 @@ export async function POST(request: NextRequest) {
       forceType: route.selectedQuestionType,
       ...(route.causeEffectDirection ? { causeEffectDirection: route.causeEffectDirection } : {}),
       ...(route.comparisonMode ? { comparisonMode: route.comparisonMode } : {}),
-      generationProvenance,
+      generationVersionContext,
     });
     await updateQuestionRouteDecision({
       supabase, decisionId: route.decisionId, status: "generation_completed", learningObjectIds: ids,

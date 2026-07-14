@@ -11,6 +11,7 @@
     "start": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "benchmark:medical": "vitest run tests/benchmark/medical-generation-benchmark.test.ts --reporter=verbose",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "verify:p6-02:local": "node scripts/verify-p6-02-local-supabase.mjs",

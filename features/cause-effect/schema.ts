@@ -1,18 +1,15 @@
 import { z } from "zod";
+import {
+  GENERATION_PROVENANCE_SCHEMA_VERSION,
+  generationProvenanceSchema,
+  type GenerationProvenance,
+} from "@/features/generation-versioning/schema";
 
 export const CAUSE_EFFECT_SCHEMA_VERSION = "cause-effect-v1" as const;
-export const GENERATION_PROVENANCE_SCHEMA_VERSION = "generation-provenance-v1" as const;
 
 export const causeEffectDirectionSchema = z.enum(["cause_to_effect", "effect_to_cause"]);
 
-export const generationProvenanceSchema = z.object({
-  schemaVersion: z.literal(GENERATION_PROVENANCE_SCHEMA_VERSION),
-  providerId: z.string().trim().min(1).max(80),
-  modelId: z.string().trim().min(1).max(120),
-  promptVersion: z.string().trim().min(1).max(80),
-  routerVersion: z.string().trim().min(1).max(80).nullable(),
-  routeDecisionId: z.uuid().nullable(),
-}).strict();
+export { GENERATION_PROVENANCE_SCHEMA_VERSION, generationProvenanceSchema };
 
 export const causeEffectFieldsSchema = z.object({
   schemaVersion: z.literal(CAUSE_EFFECT_SCHEMA_VERSION),
@@ -23,4 +20,4 @@ export const causeEffectFieldsSchema = z.object({
 }).strict();
 
 export type CauseEffectDirection = z.infer<typeof causeEffectDirectionSchema>;
-export type GenerationProvenance = z.infer<typeof generationProvenanceSchema>;
+export type { GenerationProvenance };

@@ -262,7 +262,7 @@ describe("Learning Object pipeline integration", () => {
       provider,
       forceType: "compare_contrast",
       comparisonMode,
-      generationProvenance: { schemaVersion: "generation-provenance-v1", providerId: "fake", modelId: "fake-v1", promptVersion: "learning-object-compare-contrast-v1", routerVersion: "question-router-v3", routeDecisionId: null },
+      generationVersionContext: { provider: "fake", model: "fake-v1", routerVersion: "question-router-v3", taxonomyVersion: "medical-taxonomy-v1", routeDecisionId: null },
     });
     expect(result.status).toBe("completed");
     expect(repository.objects[0]).toMatchObject({
@@ -306,12 +306,11 @@ describe("Learning Object pipeline integration", () => {
       scope: "full",
       repository,
       provider,
-      generationProvenance: {
-        schemaVersion: "generation-provenance-v1",
-        providerId: "fake",
-        modelId: "fake-regeneration-v2",
-        promptVersion: "learning-object-v1",
+      generationVersionContext: {
+        provider: "fake",
+        model: "fake-regeneration-v2",
         routerVersion: null,
+        taxonomyVersion: null,
         routeDecisionId: null,
       },
     });
@@ -321,7 +320,13 @@ describe("Learning Object pipeline integration", () => {
     expect(repository.objects[1]?.id).toBe(candidateId);
     expect(repository.objects[1]?.isRegenerationCandidate).toBe(true);
     expect(repository.objects[1]?.status).toBe("needs_review");
-    expect(repository.objects[1]?.generationProvenance.modelId).toBe("fake-regeneration-v2");
+    expect(repository.objects[1]?.generationProvenance).toMatchObject({
+      schemaVersion: "generation-provenance-v2",
+      provider: "fake",
+      model: "fake-regeneration-v2",
+      promptKey: "atomic-qa-v1",
+      promptVersion: "atomic-qa-v1",
+    });
   });
 });
 
