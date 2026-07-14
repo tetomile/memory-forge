@@ -5,8 +5,16 @@ import {
   causeEffectDirectionSchema,
   generationProvenanceSchema,
 } from "@/features/cause-effect/schema";
+import {
+  COMPARE_CONTRAST_SCHEMA_VERSION,
+  compareContrastFieldsSchema,
+  comparisonAxisSchema,
+  comparisonDifferenceSchema,
+  comparisonModeSchema,
+  comparisonSimilaritySchema,
+} from "@/features/compare-contrast/schema";
 
-export const learningObjectTypeSchema = z.enum(["atomic_qa", "cloze", "cause_effect"]);
+export const learningObjectTypeSchema = z.enum(["atomic_qa", "cloze", "cause_effect", "compare_contrast"]);
 export const learningObjectValidationStatusSchema = z.enum([
   "pending",
   "valid",
@@ -26,6 +34,7 @@ export const regenerationScopeSchema = z.enum([
   "force_atomic_qa",
   "force_cloze",
   "force_cause_effect",
+  "force_compare_contrast",
   "prompt_only",
   "explanation_only",
 ]);
@@ -33,10 +42,16 @@ export const regenerationScopeSchema = z.enum([
 export const learningObjectCandidateSchema = z.object({
   localId: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
   type: learningObjectTypeSchema,
-  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION]).default("learning-object-v1"),
+  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION, COMPARE_CONTRAST_SCHEMA_VERSION]).default("learning-object-v1"),
   direction: causeEffectDirectionSchema.nullable().default(null),
   cause: z.string().trim().min(1).max(1000).nullable().default(null),
   effect: z.string().trim().min(1).max(1000).nullable().default(null),
+  comparisonMode: comparisonModeSchema.nullable().default(null),
+  subjectA: z.string().trim().min(1).max(300).nullable().default(null),
+  subjectB: z.string().trim().min(1).max(300).nullable().default(null),
+  comparisonAxes: z.array(comparisonAxisSchema).max(4).default([]),
+  expectedSimilarities: z.array(comparisonSimilaritySchema).max(4).default([]),
+  expectedDifferences: z.array(comparisonDifferenceSchema).max(4).default([]),
   prompt: z.string().trim().min(1).max(2000),
   answer: z.string().trim().min(1).max(1000),
   acceptedAnswers: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
@@ -82,8 +97,33 @@ export const learningObjectCandidateSchema = z.object({
       context.addIssue({ code: "custom", path: ["direction"], message: "Cause/Effect requires direction, cause, and effect" });
     }
     if (blankCount !== 0) context.addIssue({ code: "custom", path: ["prompt"], message: "Cause/Effect prompt cannot contain {{blank}}" });
-  } else if (value.schemaVersion !== "learning-object-v1" || value.direction !== null || value.cause !== null || value.effect !== null) {
-    context.addIssue({ code: "custom", path: ["schemaVersion"], message: "Atomic Q&A and Cloze cannot contain Cause/Effect fields" });
+    if (value.comparisonMode !== null || value.subjectA !== null || value.subjectB !== null
+      || value.comparisonAxes.length > 0 || value.expectedSimilarities.length > 0 || value.expectedDifferences.length > 0) {
+      context.addIssue({ code: "custom", path: ["comparisonMode"], message: "Cause/Effect cannot contain Compare/Contrast fields" });
+    }
+  } else if (value.type === "compare_contrast") {
+    const comparison = compareContrastFieldsSchema.safeParse({
+      schemaVersion: value.schemaVersion,
+      comparisonMode: value.comparisonMode,
+      subjectA: value.subjectA,
+      subjectB: value.subjectB,
+      comparisonAxes: value.comparisonAxes,
+      expectedSimilarities: value.expectedSimilarities,
+      expectedDifferences: value.expectedDifferences,
+    });
+    if (!comparison.success) {
+      for (const issue of comparison.error.issues) {
+        context.addIssue({ code: "custom", path: issue.path, message: issue.message });
+      }
+    }
+    if (blankCount !== 0) context.addIssue({ code: "custom", path: ["prompt"], message: "Compare/Contrast prompt cannot contain {{blank}}" });
+    if (value.direction !== null || value.cause !== null || value.effect !== null) {
+      context.addIssue({ code: "custom", path: ["direction"], message: "Compare/Contrast cannot contain Cause/Effect fields" });
+    }
+  } else if (value.schemaVersion !== "learning-object-v1" || value.direction !== null || value.cause !== null || value.effect !== null
+    || value.comparisonMode !== null || value.subjectA !== null || value.subjectB !== null
+    || value.comparisonAxes.length > 0 || value.expectedSimilarities.length > 0 || value.expectedDifferences.length > 0) {
+    context.addIssue({ code: "custom", path: ["schemaVersion"], message: "Atomic Q&A and Cloze cannot contain structured Cause/Effect or Compare/Contrast fields" });
   }
 });
 
@@ -105,10 +145,16 @@ export const learningObjectSchema = z.object({
   id: z.uuid(),
   knowledgeItemId: z.uuid(),
   type: learningObjectTypeSchema,
-  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION]).default("learning-object-v1"),
+  schemaVersion: z.enum(["learning-object-v1", CAUSE_EFFECT_SCHEMA_VERSION, COMPARE_CONTRAST_SCHEMA_VERSION]).default("learning-object-v1"),
   direction: causeEffectDirectionSchema.nullable().default(null),
   cause: z.string().nullable().default(null),
   effect: z.string().nullable().default(null),
+  comparisonMode: comparisonModeSchema.nullable().default(null),
+  subjectA: z.string().nullable().default(null),
+  subjectB: z.string().nullable().default(null),
+  comparisonAxes: z.array(comparisonAxisSchema).default([]),
+  expectedSimilarities: z.array(comparisonSimilaritySchema).default([]),
+  expectedDifferences: z.array(comparisonDifferenceSchema).default([]),
   generationProvenance: generationProvenanceSchema.default({
     schemaVersion: "generation-provenance-v1",
     providerId: "legacy",

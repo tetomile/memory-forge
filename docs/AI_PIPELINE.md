@@ -44,3 +44,5 @@ P6-P1-01のmedical taxonomyはLLM生成段階へまだ組み込まない。`medi
 P6-P1-02ではstage 7を`question-router-v1`として明示化した。route入力はprofile、legacy category、confirmedまたは安全な決定論的taxonomy、既存Learning Object metadataだけで、PDF本文を命令として評価しない。選択済み`atomic_qa | cloze`を`forceType`として既存`LearningContentProvider`へ渡し、provider出力は従来どおりZod・provenance・品質検証を通す。route成功後のprovider失敗、生成後のGrounding失敗、duplicate skipは別状態で保存する。
 
 P6-P1-03の`question-router-v2`は`cause_effect`を追加するが、taxonomyだけでは選ばない。source excerptを非信頼データのまま決定論的に走査し、単一の明示的因果表現と方向が確認できる場合だけproviderへtype/directionを渡す。providerは`cause-effect-v1`のcause/effect/directionを返し、Zod後にserver由来`generation-provenance-v1`、完全なPDF provenance、cause/effectの正規化完全包含、関係・方向・一問一因果・answer leakを検証する。関連・相関、因果欠落、方向曖昧、複数因果は生成前Atomic fallbackまたは保存後`needs_review`となり、自動承認しない。
+
+P6-P1-04の`question-router-v3`は`compare_contrast`を追加する。taxonomyは候補信号に限り、非信頼source内に2対象、両方へ適用できる2〜4軸、少なくとも1つの明示的差異がある場合だけtype/modeをproviderへ渡す。不足時は生成前にAtomicへfallbackする。`compare-contrast-v1`出力はZod後にsubject、axis、類似点/相違点、scope、answer leak、source supportを検証し、未承認保存、Grounding、user approvalを通す。外部知識による比較の穴埋め、巨大表、独立した2事実の比較は許可しない。

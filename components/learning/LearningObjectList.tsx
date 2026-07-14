@@ -36,6 +36,7 @@ import {
 } from "@/lib/supabase/learning-client";
 import { createClient } from "@/lib/supabase/client";
 import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
+import { comparisonAxisSchema, comparisonDifferenceSchema, comparisonModeSchema, comparisonSimilaritySchema } from "@/features/compare-contrast/schema";
 
 const PAGE_SIZE = 20;
 const GROUNDING_FILTERS = ["grounded", "weak_evidence", "ambiguous_answer", "page_mismatch", "missing_source", "duplicate_candidate", "answer_leak", "needs_human_review"] as const;
@@ -48,6 +49,12 @@ const objectRowSchema = z.object({
   cause_effect_direction: causeEffectDirectionSchema.nullable(),
   cause: z.string().nullable(),
   effect: z.string().nullable(),
+  comparison_mode: comparisonModeSchema.nullable(),
+  subject_a: z.string().nullable(),
+  subject_b: z.string().nullable(),
+  comparison_axes: z.array(comparisonAxisSchema),
+  expected_similarities: z.array(comparisonSimilaritySchema),
+  expected_differences: z.array(comparisonDifferenceSchema),
   prompt: z.string(),
   answer: z.string(),
   accepted_answers: z.array(z.string()),
@@ -99,7 +106,8 @@ type CourseOption = z.infer<typeof optionCourseSchema>;
 type CandidateLink = z.infer<typeof candidateLinkSchema>;
 
 const OBJECT_SELECT: string = `
-  id, knowledge_item_id, type, cause_effect_direction, cause, effect, prompt, answer, accepted_answers, explanation,
+  id, knowledge_item_id, type, cause_effect_direction, cause, effect, comparison_mode, subject_a, subject_b,
+  comparison_axes, expected_similarities, expected_differences, prompt, answer, accepted_answers, explanation,
   hint, misconception, importance, estimated_difficulty, ai_confidence,
   validation_status, validation_issues, source_document_id, source_page_start,
   source_page_end, source_excerpt, grounding_status, grounding_flags,
@@ -294,7 +302,7 @@ export function LearningObjectList() {
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800" role="alert">{error}</div>}
       <section className="panel p-5 sm:p-6" aria-label="問題の絞り込み">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Filter label="形式" value={typeFilter} onChange={(value) => { setTypeFilter(value); resetPage(); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }]} />
+          <Filter label="形式" value={typeFilter} onChange={(value) => { setTypeFilter(value); resetPage(); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }, { value: "compare_contrast", label: "Compare/Contrast" }]} />
           <Filter label="重要度" value={importanceFilter} onChange={(value) => { setImportanceFilter(value); resetPage(); }} options={["essential", "important", "standard", "advanced", "excluded"].map((value) => ({ value, label: value }))} />
           <Filter label="状態" value={statusFilter} onChange={(value) => { setStatusFilter(value); resetPage(); }} options={["draft", "needs_review", "approved", "hidden"].map((value) => ({ value, label: statusLabel(value) }))} />
           <Filter label="検証" value={validationFilter} onChange={(value) => { setValidationFilter(value); resetPage(); }} options={["pending", "valid", "needs_review", "rejected"].map((value) => ({ value, label: validationLabel(value) }))} />
@@ -339,7 +347,7 @@ export function LearningObjectList() {
                   <input className="mt-1" type="checkbox" aria-label={`${object.prompt}を選択`} checked={selected.has(object.id)} onChange={(event) => setSelected((current) => { const next = new Set(current); if (event.target.checked) next.add(object.id); else next.delete(object.id); return next; })} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{object.type === "atomic_qa" ? "Atomic Q&A" : object.type === "cloze" ? "Cloze" : "Cause/Effect"}</span>
+                      <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{object.type === "atomic_qa" ? "Atomic Q&A" : object.type === "cloze" ? "Cloze" : object.type === "cause_effect" ? "Cause/Effect" : "Compare/Contrast"}</span>
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${needsReview ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>{statusLabel(object.status)} · {validationLabel(object.validation_status)}</span>
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${object.grounding_status === "grounded" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>{groundingStatusLabel(object.grounding_status)}</span>
                       {object.is_regeneration_candidate && <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-semibold text-blue-800">再生成候補</span>}
@@ -348,6 +356,7 @@ export function LearningObjectList() {
                     <p className="mt-3 text-base font-semibold leading-7">{renderPrompt(object.prompt)}</p>
                     <p className="mt-2 text-sm leading-6"><span className="font-semibold text-[var(--accent-deep)]">答え:</span> {object.answer}</p>
                     {object.type === "cause_effect" && <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{object.cause_effect_direction === "cause_to_effect" ? "原因 → 結果" : "結果 → 原因"}: {object.cause} → {object.effect}</p>}
+                    {object.type === "compare_contrast" && <div className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted)]"><p>{object.subject_a} / {object.subject_b} · {object.comparison_mode}</p><p>比較軸: {object.comparison_axes.join(" / ")}</p></div>}
                     <p className="mt-2 text-[11px] text-[var(--muted)]">{object.knowledge_item.course.title} · {object.knowledge_item.title} · {object.source_document.filename} p.{pageLabel(object)} · confidence {Math.round(object.ai_confidence * 100)}%</p>
                     <p className="mt-1 text-[11px] text-[var(--muted)]">最終根拠検証: {object.grounding_checked_at ? new Date(object.grounding_checked_at).toLocaleString("ja-JP") : "未検証"}{object.grounding_flags.length > 0 ? ` · ${object.grounding_flags.map(groundingQualityFlagLabel).join(" / ")}` : ""}</p>
                     {needsReview && object.validation_issues.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-900"><AlertTriangle className="mr-2 inline" size={13} />{object.validation_issues.join(" / ")}</div>}
@@ -391,6 +400,7 @@ const regenerationOptions: readonly { value: Exclude<z.infer<typeof regeneration
   { value: "force_atomic_qa", label: "Atomic Q&Aとして" },
   { value: "force_cloze", label: "Clozeとして" },
   { value: "force_cause_effect", label: "Cause/Effectとして" },
+  { value: "force_compare_contrast", label: "Compare/Contrastとして" },
   { value: "prompt_only", label: "問題文だけ改善" },
   { value: "explanation_only", label: "解説だけ改善" },
 ];

@@ -14,6 +14,13 @@ import { createClient } from "@/lib/supabase/server";
 import { PRODUCT_EVENT_VERSION, productEventIdempotencyKey } from "@/features/product-events/schema";
 import { trackProductEventBestEffort } from "@/lib/product-events/server";
 import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
+import {
+  compareContrastFieldsSchema,
+  comparisonAxisSchema,
+  comparisonDifferenceSchema,
+  comparisonModeSchema,
+  comparisonSimilaritySchema,
+} from "@/features/compare-contrast/schema";
 
 const actionSchema = z.object({
   objectIds: z.array(z.uuid()).min(1).max(100),
@@ -26,6 +33,12 @@ const editSchema = z.object({
   direction: causeEffectDirectionSchema.nullable(),
   cause: z.string().trim().min(1).max(1000).nullable(),
   effect: z.string().trim().min(1).max(1000).nullable(),
+  comparisonMode: comparisonModeSchema.nullable(),
+  subjectA: z.string().trim().min(1).max(300).nullable(),
+  subjectB: z.string().trim().min(1).max(300).nullable(),
+  comparisonAxes: z.array(comparisonAxisSchema).max(4),
+  expectedSimilarities: z.array(comparisonSimilaritySchema).max(4),
+  expectedDifferences: z.array(comparisonDifferenceSchema).max(4),
   prompt: z.string().trim().min(1).max(2000),
   answer: z.string().trim().min(1).max(1000),
   acceptedAnswers: z.array(z.string().trim().min(1).max(300)).max(20),
@@ -47,6 +60,21 @@ const editSchema = z.object({
   }
   if (value.type !== "cause_effect" && (value.direction !== null || value.cause !== null || value.effect !== null)) {
     context.addIssue({ code: "custom", path: ["direction"], message: "Cause/Effect以外には因果フィールドを設定できません" });
+  }
+  if (value.type === "compare_contrast") {
+    const comparison = compareContrastFieldsSchema.safeParse({
+      schemaVersion: "compare-contrast-v1",
+      comparisonMode: value.comparisonMode,
+      subjectA: value.subjectA,
+      subjectB: value.subjectB,
+      comparisonAxes: value.comparisonAxes,
+      expectedSimilarities: value.expectedSimilarities,
+      expectedDifferences: value.expectedDifferences,
+    });
+    if (!comparison.success) context.addIssue({ code: "custom", path: ["comparisonAxes"], message: "Compare/Contrastの構造が不正です" });
+  } else if (value.comparisonMode !== null || value.subjectA !== null || value.subjectB !== null
+    || value.comparisonAxes.length > 0 || value.expectedSimilarities.length > 0 || value.expectedDifferences.length > 0) {
+    context.addIssue({ code: "custom", path: ["comparisonMode"], message: "Compare/Contrast以外には比較フィールドを設定できません" });
   }
 });
 

@@ -190,3 +190,12 @@ generation quota/cost control、pricing experiment、payment、usage/cost dashbo
 - Fresh reset、実Supabase両方向・2-user RLS/RPC/Storage・Grounding・Study/FSRS/Prescription・event isolation、Unit/Integrationと全品質ゲートを[P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md)へ記録する。
 
 **次:** P6-P1-04 Compare/Contrast Learning Objects。Sequence Recallとcase形式は引き続き未実装。
+
+### P6-P1-04 — Compare/Contrast Learning Objects（実装完了、検証記録あり）
+
+- 既存Learning Objectへ`compare_contrast`、`compare-contrast-v1`、3 modes、2対象、2〜4共通軸、構造化similarity/difference、server由来provenanceを新Migrationで追加。
+- `question-router-v3`はtaxonomyと明示的な2対象/共通軸/差異を併用し、不足・軸不一致・差異不足・generic自動選択をAtomicへfallbackする。
+- provider structured output、Zod、provenance、comparison品質、Grounding、未承認保存、編集/再検証、明示再生成、UI、Study/Feedback/FSRS/Prescription/Dashboard/metricsを既存経路へ接続。
+- Fresh reset、3 modes、実Supabase 2-user RLS/RPC/Storage、Study/FSRS/Prescription/Feedback/metrics、P1-01〜03/P6-06/P6-07回帰、全品質ゲートを[P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md](P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md)へ記録する。
+
+**次:** P6-P1-05 Prompt/model version tracking。Sequence Recallとcase形式は未実装。

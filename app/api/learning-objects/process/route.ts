@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
       knowledgeItemId: parsed.data.knowledgeItemId,
       manualOverride: parsed.data.manualOverride,
       manualDirection: parsed.data.manualDirection,
+      manualComparisonMode: parsed.data.manualComparisonMode,
       status: "generation_started",
     });
     await trackRouteEvent(supabase, "learning_object_generation_started", route, 0, parsed.data.knowledgeItemId);
@@ -69,7 +70,9 @@ export async function POST(request: NextRequest) {
       modelId: openAIEnv.model,
       promptVersion: route.selectedQuestionType === "cause_effect"
         ? "learning-object-cause-effect-v1"
-        : "learning-object-v1",
+        : route.selectedQuestionType === "compare_contrast"
+          ? "learning-object-compare-contrast-v1"
+          : "learning-object-v1",
       routerVersion: route.routerVersion,
       routeDecisionId: route.decisionId,
     } as const;
@@ -81,6 +84,7 @@ export async function POST(request: NextRequest) {
           provider,
           forceType: route.selectedQuestionType,
           ...(route.causeEffectDirection ? { causeEffectDirection: route.causeEffectDirection } : {}),
+          ...(route.comparisonMode ? { comparisonMode: route.comparisonMode } : {}),
           generationProvenance,
         });
     const ids = result?.learningObjectIds ?? await regenerateKnowledgeItemCandidates({
@@ -89,6 +93,7 @@ export async function POST(request: NextRequest) {
       provider,
       forceType: route.selectedQuestionType,
       ...(route.causeEffectDirection ? { causeEffectDirection: route.causeEffectDirection } : {}),
+      ...(route.comparisonMode ? { comparisonMode: route.comparisonMode } : {}),
       generationProvenance,
     });
     await updateQuestionRouteDecision({

@@ -280,3 +280,11 @@ Do not require all settings up front.
 provider出力はZod、provenance、単一因果・方向・回答漏洩・cause/effect支持・accepted answer支持を検証する。専用Grounding flagsはweak/ambiguousへ決定論的に写像され、`approved && grounded`以外は学習キューへ入らない。UIは推奨理由、manual type/direction、因果構造、元PDF根拠を表示し、回答後だけcause/effectを開示する。Study、Feedback、FSRS、Daily Prescription、Dashboard/metricsは既存経路を再利用し、FSRS scheduling式は変更しない。検証は[P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md)を正とする。
 
 **P6-P1-03 status: implementation complete; final local verification is recorded separately. Next: P6-P1-04 Compare/Contrast Learning Objects.**
+
+## P6-P1-04 Compare/Contrast Learning Objects — implemented 2026-07-14
+
+`compare_contrast`は`compare-contrast-v1`で、2対象、`similarities_and_differences | differences_only | choose_distinguishing_feature`、2〜4個の共通軸、構造化した類似点/相違点、完全なPDF provenanceを保持する。`question-router-v3`はtaxonomyだけで選ばず、明示された2対象、共通軸、source-supportedな差異を必須とし、不足・軸不一致・差異不足・generic自動選択をAtomic Q&Aへfallbackする。
+
+provider出力はZod、provenance、subject/axis/point、scope、answer leakを検証し、未承認candidateとして保存する。専用Grounding、編集後の失効/履歴/再検証、手動mode、明示再生成、縦並びStudy表示、Feedback、既存FSRS/Prescription/Dashboard/metricsへ接続した。詳細は[P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md](P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md)を正とする。
+
+**P6-P1-04 status: implemented and locally verified. Sequence Recall and case formats remain unimplemented. Next: P6-P1-05 prompt/model version tracking.**

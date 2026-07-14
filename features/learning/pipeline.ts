@@ -31,6 +31,7 @@ import type {
 } from "@/features/learning/types";
 import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
 import { GENERATION_PROVENANCE_SCHEMA_VERSION } from "@/features/cause-effect/schema";
+import type { ComparisonMode } from "@/features/compare-contrast/schema";
 
 export interface LearningObjectRepository {
   getKnowledgeSource(knowledgeItemId: string): Promise<LearningKnowledgeSource | null>;
@@ -84,6 +85,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
   idFactory?: () => string;
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
+  comparisonMode?: ComparisonMode;
   generationProvenance?: GenerationProvenance;
 }): Promise<LearningObjectProcessingResult> {
   const source = await requireApprovedSource(input.repository, input.knowledgeItemId);
@@ -124,6 +126,7 @@ export async function processLearningObjectForKnowledgeItem(input: {
       purpose: "initial",
       ...(input.forceType ? { forceType: input.forceType } : {}),
       ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
+      ...(input.comparisonMode ? { comparisonMode: input.comparisonMode } : {}),
     });
     step = "validating_learning_objects";
     await input.repository.updateJob(job.id, {
@@ -197,7 +200,8 @@ export async function regenerateLearningObjectCandidate(input: {
   const forceType = input.scope === "force_atomic_qa"
     ? "atomic_qa" as const
     : input.scope === "force_cloze" ? "cloze" as const
-      : input.scope === "force_cause_effect" ? "cause_effect" as const : undefined;
+      : input.scope === "force_cause_effect" ? "cause_effect" as const
+        : input.scope === "force_compare_contrast" ? "compare_contrast" as const : undefined;
   const raw = await input.provider.regenerateLearningObject({
     source: context.source,
     existing: context.object,
@@ -233,6 +237,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
   knowledgeItemId: string;
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
+  comparisonMode?: ComparisonMode;
   generationProvenance?: GenerationProvenance;
   repository: LearningObjectRepository;
   provider: LearningContentProvider;
@@ -245,6 +250,7 @@ export async function regenerateKnowledgeItemCandidates(input: {
     purpose: "knowledge_item_regeneration",
     ...(input.forceType ? { forceType: input.forceType } : {}),
     ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
+    ...(input.comparisonMode ? { comparisonMode: input.comparisonMode } : {}),
   });
   const validations = await validateCandidates(input.provider, source, candidates);
   const objects = materializeCandidates({
@@ -280,6 +286,7 @@ async function generateGroundedCandidates(input: {
   purpose: "initial" | "knowledge_item_regeneration";
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
+  comparisonMode?: ComparisonMode;
 }): Promise<LearningObjectCandidate[]> {
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -288,6 +295,7 @@ async function generateGroundedCandidates(input: {
       purpose: input.purpose,
       ...(input.forceType ? { forceType: input.forceType } : {}),
       ...(input.causeEffectDirection ? { causeEffectDirection: input.causeEffectDirection } : {}),
+      ...(input.comparisonMode ? { comparisonMode: input.comparisonMode } : {}),
     });
     try {
       const candidates = parseAndGroundLearningObjects(raw, input.source);
@@ -297,6 +305,10 @@ async function generateGroundedCandidates(input: {
       if (input.forceType === "cause_effect" && input.causeEffectDirection
         && candidates.some((candidate) => candidate.direction !== input.causeEffectDirection)) {
         throw new Error("指定したCause/Effect方向と構造化出力が一致しません");
+      }
+      if (input.forceType === "compare_contrast" && input.comparisonMode
+        && candidates.some((candidate) => candidate.comparisonMode !== input.comparisonMode)) {
+        throw new Error("指定したCompare/Contrast modeと構造化出力が一致しません");
       }
       return candidates;
     } catch (error: unknown) {
@@ -364,6 +376,12 @@ function materializeCandidates(input: {
       direction: candidate.direction,
       cause: candidate.cause,
       effect: candidate.effect,
+      comparisonMode: candidate.comparisonMode,
+      subjectA: candidate.subjectA,
+      subjectB: candidate.subjectB,
+      comparisonAxes: candidate.comparisonAxes,
+      expectedSimilarities: candidate.expectedSimilarities,
+      expectedDifferences: candidate.expectedDifferences,
       generationProvenance: input.generationProvenance,
       prompt: candidate.prompt,
       normalizedPrompt: normalizePrompt(candidate.prompt),
@@ -447,6 +465,12 @@ function preserveRegenerationScope(
       direction: existing.direction ?? null,
       cause: existing.cause ?? null,
       effect: existing.effect ?? null,
+      comparisonMode: existing.comparisonMode ?? null,
+      subjectA: existing.subjectA ?? null,
+      subjectB: existing.subjectB ?? null,
+      comparisonAxes: existing.comparisonAxes ?? [],
+      expectedSimilarities: existing.expectedSimilarities ?? [],
+      expectedDifferences: existing.expectedDifferences ?? [],
       answer: existing.answer,
       acceptedAnswers: existing.acceptedAnswers,
       explanation: existing.explanation,
@@ -464,6 +488,12 @@ function preserveRegenerationScope(
       direction: existing.direction ?? null,
       cause: existing.cause ?? null,
       effect: existing.effect ?? null,
+      comparisonMode: existing.comparisonMode ?? null,
+      subjectA: existing.subjectA ?? null,
+      subjectB: existing.subjectB ?? null,
+      comparisonAxes: existing.comparisonAxes ?? [],
+      expectedSimilarities: existing.expectedSimilarities ?? [],
+      expectedDifferences: existing.expectedDifferences ?? [],
       prompt: existing.prompt,
       answer: existing.answer,
       acceptedAnswers: existing.acceptedAnswers,

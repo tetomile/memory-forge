@@ -3,6 +3,8 @@ import { normalizeLearningText } from "@/features/learning/quality";
 import { learningObjectStatusSchema, learningObjectValidationStatusSchema } from "@/features/learning/schema";
 import type { CauseEffectDirection } from "@/features/cause-effect/schema";
 import { detectCausalEvidence, expectedCauseEffectAnswer, hasExplicitCausalLink, hasLexicalSupport } from "@/features/cause-effect/validation";
+import type { ComparisonAxis, ComparisonDifference, ComparisonMode, ComparisonSimilarity } from "@/features/compare-contrast/schema";
+import { axesApplyToBothSubjects, comparePointHasSupport, comparisonPointsHaveSupport, hasComparisonAxisSupport } from "@/features/compare-contrast/validation";
 
 export const groundingStatusSchema = z.enum([
   "grounded",
@@ -34,6 +36,15 @@ export const groundingQualityFlagSchema = z.enum([
   "ambiguous_causal_direction",
   "association_not_causation",
   "multiple_causal_claims",
+  "missing_subject_a_support",
+  "missing_subject_b_support",
+  "missing_comparison_axis",
+  "axis_not_shared",
+  "missing_similarity_support",
+  "missing_difference_support",
+  "insufficient_distinguishing_feature",
+  "excessive_comparison_scope",
+  "comparison_answer_leak",
 ]);
 
 export type GroundingQualityFlag = z.infer<typeof groundingQualityFlagSchema>;
@@ -54,10 +65,16 @@ export type GroundingInput = {
   status: z.infer<typeof learningObjectStatusSchema>;
   duplicateCandidate: boolean;
   userEditedAfterCheck: boolean;
-  type?: "atomic_qa" | "cloze" | "cause_effect";
+  type?: "atomic_qa" | "cloze" | "cause_effect" | "compare_contrast";
   direction?: CauseEffectDirection | null;
   cause?: string | null;
   effect?: string | null;
+  comparisonMode?: ComparisonMode | null;
+  subjectA?: string | null;
+  subjectB?: string | null;
+  comparisonAxes?: readonly ComparisonAxis[];
+  expectedSimilarities?: readonly ComparisonSimilarity[];
+  expectedDifferences?: readonly ComparisonDifference[];
 };
 
 export type GroundingResult = {
@@ -68,10 +85,10 @@ export type GroundingResult = {
 const STATUS_PRIORITY: ReadonlyArray<{ flags: readonly GroundingQualityFlag[]; status: GroundingStatus }> = [
   { flags: ["missing_source_document", "missing_source_chunk"], status: "missing_source" },
   { flags: ["chunk_document_mismatch", "invalid_page_range"], status: "page_mismatch" },
-  { flags: ["answer_leak"], status: "answer_leak" },
-  { flags: ["ambiguous_accepted_answers", "ambiguous_causal_direction"], status: "ambiguous_answer" },
+  { flags: ["answer_leak", "comparison_answer_leak"], status: "answer_leak" },
+  { flags: ["ambiguous_accepted_answers", "ambiguous_causal_direction", "insufficient_distinguishing_feature"], status: "ambiguous_answer" },
   { flags: ["duplicate_candidate"], status: "duplicate_candidate" },
-  { flags: ["excerpt_mismatch", "answer_not_supported", "missing_cause_support", "missing_effect_support", "missing_causal_support", "association_not_causation", "multiple_causal_claims"], status: "weak_evidence" },
+  { flags: ["excerpt_mismatch", "answer_not_supported", "missing_cause_support", "missing_effect_support", "missing_causal_support", "association_not_causation", "multiple_causal_claims", "missing_subject_a_support", "missing_subject_b_support", "missing_comparison_axis", "axis_not_shared", "missing_similarity_support", "missing_difference_support", "excessive_comparison_scope"], status: "weak_evidence" },
   { flags: ["validation_failed", "unapproved", "user_edited_after_check"], status: "needs_human_review" },
 ];
 
@@ -115,6 +132,24 @@ export function evaluateGrounding(input: GroundingInput): GroundingResult {
       && normalizeLearningText(input.answer) !== normalizeLearningText(expectedCauseEffectAnswer(input.direction, input.cause, input.effect))) {
       flags.add("ambiguous_causal_direction");
     }
+  }
+  if (input.type === "compare_contrast") {
+    const similarities = input.expectedSimilarities ?? [];
+    const differences = input.expectedDifferences ?? [];
+    const axes = input.comparisonAxes ?? [];
+    if (!input.subjectA || !comparePointHasSupport(evidence, input.subjectA)) flags.add("missing_subject_a_support");
+    if (!input.subjectB || !comparePointHasSupport(evidence, input.subjectB)) flags.add("missing_subject_b_support");
+    if (axes.length < 2 || axes.some((axis) => !hasComparisonAxisSupport(input.sourceExcerpt, axis))) flags.add("missing_comparison_axis");
+    const support = comparisonPointsHaveSupport(input.sourceExcerpt, similarities, differences);
+    if (!support.similarities) flags.add("missing_similarity_support");
+    if (!support.differences) flags.add("missing_difference_support");
+    if (!input.subjectA || !input.subjectB || !axesApplyToBothSubjects({ evidence: input.sourceExcerpt, subjectA: input.subjectA, subjectB: input.subjectB, differences })) flags.add("axis_not_shared");
+    if (input.comparisonMode === "choose_distinguishing_feature") {
+      const features = differences.flatMap((point) => [point.subjectAFeature, point.subjectBFeature]);
+      if (!features.some((feature) => normalizeLearningText(feature) === normalizeLearningText(input.answer))) flags.add("insufficient_distinguishing_feature");
+    }
+    if (axes.length > 4 || similarities.length + differences.length > 4) flags.add("excessive_comparison_scope");
+    if (containsAnswer(input.prompt, input.answer)) flags.add("comparison_answer_leak");
   }
 
   const qualityFlags = [...flags].sort();
@@ -161,6 +196,15 @@ export function groundingQualityFlagLabel(flag: GroundingQualityFlag): string {
     ambiguous_causal_direction: "因果方向が曖昧です",
     association_not_causation: "関連・相関だけで因果は確認できません",
     multiple_causal_claims: "複数の因果関係が混在しています",
+    missing_subject_a_support: "比較対象Aを根拠文章で確認できません",
+    missing_subject_b_support: "比較対象Bを根拠文章で確認できません",
+    missing_comparison_axis: "比較軸を根拠文章で確認できません",
+    axis_not_shared: "比較軸を両対象へ適用できません",
+    missing_similarity_support: "類似点を根拠文章で確認できません",
+    missing_difference_support: "相違点を根拠文章で確認できません",
+    insufficient_distinguishing_feature: "識別点の根拠が不十分です",
+    excessive_comparison_scope: "比較範囲が一問として過剰です",
+    comparison_answer_leak: "比較問題文に答えが含まれています",
   }[flag];
 }
 

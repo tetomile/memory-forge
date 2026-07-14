@@ -7,6 +7,12 @@ import type {
   RegenerationScope,
 } from "@/features/learning/schema";
 import type { CauseEffectDirection, GenerationProvenance } from "@/features/cause-effect/schema";
+import type {
+  ComparisonAxis,
+  ComparisonDifference,
+  ComparisonMode,
+  ComparisonSimilarity,
+} from "@/features/compare-contrast/schema";
 
 export type LearningKnowledgeSource = {
   id: string;
@@ -33,6 +39,7 @@ export type LearningObjectGenerationInput = {
   source: LearningKnowledgeSource;
   forceType?: LearningObjectType;
   causeEffectDirection?: CauseEffectDirection;
+  comparisonMode?: ComparisonMode;
   purpose: "initial" | "knowledge_item_regeneration";
 };
 
@@ -45,10 +52,16 @@ export type ExistingLearningObject = {
   id: string;
   knowledgeItemId: string;
   type: LearningObjectType;
-  schemaVersion?: "learning-object-v1" | "cause-effect-v1";
+  schemaVersion?: "learning-object-v1" | "cause-effect-v1" | "compare-contrast-v1";
   direction?: CauseEffectDirection | null;
   cause?: string | null;
   effect?: string | null;
+  comparisonMode?: ComparisonMode | null;
+  subjectA?: string | null;
+  subjectB?: string | null;
+  comparisonAxes?: ComparisonAxis[];
+  expectedSimilarities?: ComparisonSimilarity[];
+  expectedDifferences?: ComparisonDifference[];
   generationProvenance?: GenerationProvenance;
   prompt: string;
   answer: string;
@@ -73,6 +86,7 @@ export type LearningObjectRegenerationInput = {
   existing: ExistingLearningObject;
   scope: Exclude<RegenerationScope, "knowledge_item">;
   forceType?: LearningObjectType;
+  comparisonMode?: ComparisonMode;
 };
 
 export type PersistableLearningObject = {
@@ -81,10 +95,16 @@ export type PersistableLearningObject = {
   generationItemId: string | null;
   providerItemKey: string;
   type: LearningObjectType;
-  schemaVersion: "learning-object-v1" | "cause-effect-v1";
+  schemaVersion: "learning-object-v1" | "cause-effect-v1" | "compare-contrast-v1";
   direction: CauseEffectDirection | null;
   cause: string | null;
   effect: string | null;
+  comparisonMode: ComparisonMode | null;
+  subjectA: string | null;
+  subjectB: string | null;
+  comparisonAxes: ComparisonAxis[];
+  expectedSimilarities: ComparisonSimilarity[];
+  expectedDifferences: ComparisonDifference[];
   generationProvenance: GenerationProvenance;
   prompt: string;
   normalizedPrompt: string;

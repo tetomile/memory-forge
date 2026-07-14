@@ -38,6 +38,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260714200000_phase6_medical_taxonomy.sql",
       "20260714210000_phase6_question_type_router.sql",
       "20260714220000_phase6_cause_effect_learning_objects.sql",
+      "20260714230000_phase6_compare_contrast_learning_objects.sql",
     ]);
   });
 
@@ -234,5 +235,21 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("'causeEffectDirection', old.cause_effect_direction");
     expect(phase6).toContain("grant insert (schema_version, cause_effect_direction, cause, effect, generation_provenance)");
     expect(phase6).toContain("revoke all on function public.apply_cause_effect_grounding() from public, anon, authenticated");
+  });
+
+  it("keeps P6-P1-04 Compare/Contrast shape, grounding helpers, audit, and v1-v3 snapshots safe", () => {
+    const phase6 = migration("20260714230000_phase6_compare_contrast_learning_objects.sql");
+    expect(phase6).toContain("alter type public.learning_object_type add value if not exists 'compare_contrast'");
+    expect(phase6).toContain("learning_objects_compare_contrast_shape");
+    expect(phase6).toContain("create or replace function public.validate_compare_contrast_shape()");
+    expect(phase6).toContain("router_version in ('question-router-v1', 'question-router-v2', 'question-router-v3')");
+    expect(phase6).toContain("question_route_decisions_compare_contrast_shape");
+    expect(phase6).toContain("create or replace function public.validate_compare_contrast_route_shape()");
+    expect(phase6).toContain("Comparison route axes must be unique");
+    expect(phase6).toContain("missing_subject_a_support");
+    expect(phase6).toContain("create or replace function public.apply_compare_contrast_grounding()");
+    expect(phase6).toContain("'expectedDifferences', old.expected_differences");
+    expect(phase6).toContain("revoke all on function public.apply_compare_contrast_grounding() from public, anon, authenticated");
+    expect(phase6).toContain("revoke all on function public.validate_compare_contrast_route_shape() from public, anon, authenticated");
   });
 });

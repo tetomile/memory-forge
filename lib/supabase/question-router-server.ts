@@ -21,6 +21,8 @@ import {
 import type { LearningObjectType } from "@/features/learning/schema";
 import type { CauseEffectDirection } from "@/features/cause-effect/schema";
 import { detectCausalEvidence } from "@/features/cause-effect/validation";
+import type { ComparisonMode } from "@/features/compare-contrast/schema";
+import { detectComparisonEvidence } from "@/features/compare-contrast/validation";
 
 const profileRowSchema = z.object({
   learning_mode: learningModeSchema,
@@ -40,6 +42,7 @@ export async function prepareQuestionRoute(input: {
   knowledgeItemId: string;
   manualOverride: LearningObjectType | null;
   manualDirection?: CauseEffectDirection | null;
+  manualComparisonMode?: ComparisonMode | null;
   status: "previewed" | "generation_started";
 }): Promise<QuestionRouteApiResult> {
   const repository = new SupabaseLearningObjectRepository(input.supabase);
@@ -102,7 +105,9 @@ export async function prepareQuestionRoute(input: {
     })),
     manualOverride: input.manualOverride,
     manualDirection: input.manualDirection ?? null,
+    manualComparisonMode: input.manualComparisonMode ?? null,
     causalEvidence: detectCausalEvidence(source.sourceExcerpt),
+    comparisonEvidence: detectComparisonEvidence(source.sourceExcerpt),
   });
   const decisionId = await insertDecision({
     supabase: input.supabase,
@@ -154,6 +159,9 @@ async function insertDecision(input: {
     exam_type_snapshot: result.examTypeSnapshot,
     manual_override: result.manualOverride,
     cause_effect_direction: result.causeEffectDirection,
+    comparison_mode: result.comparisonMode,
+    comparison_subjects: result.comparisonSubjects,
+    comparison_axes: result.comparisonAxes,
     duplicate_action: result.duplicateAction,
     existing_learning_object_id: result.existingLearningObjectId,
     decision_status: input.status,

@@ -40,6 +40,7 @@ import {
 } from "@/lib/supabase/learning-client";
 import { createClient } from "@/lib/supabase/client";
 import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
+import { comparisonAxisSchema, comparisonDifferenceSchema, comparisonModeSchema, comparisonSimilaritySchema, type ComparisonAxis } from "@/features/compare-contrast/schema";
 
 const detailSchema = z.object({
   id: z.uuid(),
@@ -47,6 +48,12 @@ const detailSchema = z.object({
   cause_effect_direction: causeEffectDirectionSchema.nullable(),
   cause: z.string().nullable(),
   effect: z.string().nullable(),
+  comparison_mode: comparisonModeSchema.nullable(),
+  subject_a: z.string().nullable(),
+  subject_b: z.string().nullable(),
+  comparison_axes: z.array(comparisonAxisSchema),
+  expected_similarities: z.array(comparisonSimilaritySchema),
+  expected_differences: z.array(comparisonDifferenceSchema),
   prompt: z.string(),
   answer: z.string(),
   accepted_answers: z.array(z.string()),
@@ -85,7 +92,8 @@ const revisionSchema = z.object({
 type Detail = z.infer<typeof detailSchema>;
 
 const DETAIL_SELECT: string = `
-  id, type, cause_effect_direction, cause, effect, prompt, answer, accepted_answers, explanation, hint, misconception,
+  id, type, cause_effect_direction, cause, effect, comparison_mode, subject_a, subject_b,
+  comparison_axes, expected_similarities, expected_differences, prompt, answer, accepted_answers, explanation, hint, misconception,
   importance, estimated_difficulty, ai_confidence, validation_status,
   validation_issues, source_page_start, source_page_end, source_excerpt,
   source_chunk_ids, grounding_status, grounding_flags, grounding_checked_at,
@@ -144,6 +152,12 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
         direction: detail.cause_effect_direction,
         cause: detail.cause,
         effect: detail.effect,
+        comparisonMode: detail.comparison_mode,
+        subjectA: detail.subject_a,
+        subjectB: detail.subject_b,
+        comparisonAxes: detail.comparison_axes,
+        expectedSimilarities: detail.expected_similarities,
+        expectedDifferences: detail.expected_differences,
         prompt: detail.prompt,
         answer: detail.answer,
         acceptedAnswers: acceptedAnswers.split("\n").map((value) => value.trim()).filter(Boolean),
@@ -222,7 +236,7 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap gap-2">
-              <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : detail.type === "cloze" ? "Cloze" : "Cause/Effect"}</Badge>
+              <Badge>{detail.type === "atomic_qa" ? "Atomic Q&A" : detail.type === "cloze" ? "Cloze" : detail.type === "cause_effect" ? "Cause/Effect" : "Compare/Contrast"}</Badge>
               <Badge>{detail.status}</Badge>
               <Badge>{detail.validation_status}</Badge>
               <Badge>{groundingStatusLabel(detail.grounding_status)}</Badge>
@@ -245,11 +259,12 @@ export function LearningObjectDetail({ objectId }: { objectId: string }) {
 
       <form className="panel space-y-5 p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="grid gap-4 sm:grid-cols-3">
-          <FieldSelect label="形式" value={detail.type} onChange={(value) => { const type = learningObjectTypeSchema.parse(value); setDetail({ ...detail, type, cause_effect_direction: type === "cause_effect" ? detail.cause_effect_direction ?? "cause_to_effect" : null, cause: type === "cause_effect" ? detail.cause : null, effect: type === "cause_effect" ? detail.effect : null }); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }]} />
+          <FieldSelect label="形式" value={detail.type} onChange={(value) => { const type = learningObjectTypeSchema.parse(value); setDetail({ ...detail, type, cause_effect_direction: type === "cause_effect" ? detail.cause_effect_direction ?? "cause_to_effect" : null, cause: type === "cause_effect" ? detail.cause : null, effect: type === "cause_effect" ? detail.effect : null, comparison_mode: type === "compare_contrast" ? detail.comparison_mode ?? "differences_only" : null, subject_a: type === "compare_contrast" ? detail.subject_a : null, subject_b: type === "compare_contrast" ? detail.subject_b : null, comparison_axes: type === "compare_contrast" ? detail.comparison_axes : [], expected_similarities: type === "compare_contrast" ? detail.expected_similarities : [], expected_differences: type === "compare_contrast" ? detail.expected_differences : [] }); }} options={[{ value: "atomic_qa", label: "Atomic Q&A" }, { value: "cloze", label: "Cloze" }, { value: "cause_effect", label: "Cause/Effect" }, { value: "compare_contrast", label: "Compare/Contrast" }]} />
           <FieldSelect label="重要度" value={detail.importance} onChange={(value) => setDetail({ ...detail, importance: knowledgeImportanceSchema.parse(value) })} options={["essential", "important", "standard", "advanced", "excluded"].map((value) => ({ value, label: value }))} />
           <FieldSelect label="状態" value={detail.status === "deleted" ? "needs_review" : detail.status} onChange={(value) => setDetail({ ...detail, status: learningObjectStatusSchema.parse(value) })} options={["draft", "needs_review", "approved", "hidden"].map((value) => ({ value, label: value }))} />
         </div>
         {detail.type === "cause_effect" && <div className="grid gap-4 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-3"><FieldSelect label="出題方向" value={detail.cause_effect_direction ?? "cause_to_effect"} onChange={(value) => setDetail({ ...detail, cause_effect_direction: causeEffectDirectionSchema.parse(value) })} options={[{ value: "cause_to_effect", label: "原因 → 結果" }, { value: "effect_to_cause", label: "結果 → 原因" }]} /><Field label="原因" value={detail.cause ?? ""} onChange={(value) => setDetail({ ...detail, cause: value || null })} /><Field label="結果" value={detail.effect ?? ""} onChange={(value) => setDetail({ ...detail, effect: value || null })} /></div>}
+        {detail.type === "compare_contrast" && <CompareContrastEditor detail={detail} onChange={setDetail} />}
         <Field label={detail.type === "cloze" ? "問題文（空欄は{{blank}}）" : "問題文"} value={detail.prompt} onChange={(value) => setDetail({ ...detail, prompt: value })} multiline />
         <Field label="答え" value={detail.answer} onChange={(value) => setDetail({ ...detail, answer: value })} />
         <Field label="許容解答（1行1件）" value={acceptedAnswers} onChange={setAcceptedAnswers} multiline />
@@ -302,9 +317,30 @@ const regenerationOptions = [
   { value: "force_atomic_qa", label: "Atomic Q&A" },
   { value: "force_cloze", label: "Cloze" },
   { value: "force_cause_effect", label: "Cause/Effect" },
+  { value: "force_compare_contrast", label: "Compare/Contrast" },
   { value: "prompt_only", label: "問題文だけ改善" },
   { value: "explanation_only", label: "解説だけ改善" },
 ] as const;
+
+const comparisonAxisOptions = comparisonAxisSchema.options.map((axis) => ({ value: axis, label: axis }));
+
+function CompareContrastEditor({ detail, onChange }: { detail: Detail; onChange: (detail: Detail) => void }) {
+  const mode = detail.comparison_mode ?? "differences_only";
+  const firstAxis = detail.comparison_axes[0] ?? "mechanism";
+  function toggleAxis(axis: ComparisonAxis) {
+    const included = detail.comparison_axes.includes(axis);
+    if (included && detail.comparison_axes.length <= 2) return;
+    if (!included && detail.comparison_axes.length >= 4) return;
+    const axes = included ? detail.comparison_axes.filter((value) => value !== axis) : [...detail.comparison_axes, axis];
+    onChange({
+      ...detail,
+      comparison_axes: axes,
+      expected_similarities: detail.expected_similarities.filter((point) => axes.includes(point.axis)),
+      expected_differences: detail.expected_differences.filter((point) => axes.includes(point.axis)),
+    });
+  }
+  return <section className="space-y-4 rounded-xl border border-[var(--line)] p-4"><div className="grid gap-4 sm:grid-cols-3"><FieldSelect label="比較mode" value={mode} onChange={(value) => { const comparisonMode = comparisonModeSchema.parse(value); onChange({ ...detail, comparison_mode: comparisonMode, expected_similarities: comparisonMode === "similarities_and_differences" ? detail.expected_similarities : [] }); }} options={[{ value: "similarities_and_differences", label: "類似点と相違点" }, { value: "differences_only", label: "相違点のみ" }, { value: "choose_distinguishing_feature", label: "識別点を選ぶ" }]} /><Field label="比較対象A" value={detail.subject_a ?? ""} onChange={(value) => onChange({ ...detail, subject_a: value || null })} /><Field label="比較対象B" value={detail.subject_b ?? ""} onChange={(value) => onChange({ ...detail, subject_b: value || null })} /></div><fieldset><legend className="form-label">比較軸（2〜4件）</legend><div className="mt-2 flex flex-wrap gap-2">{comparisonAxisSchema.options.map((axis) => <label className="flex items-center gap-2 rounded-lg border border-[var(--line)] px-3 py-2 text-xs" key={axis}><input type="checkbox" checked={detail.comparison_axes.includes(axis)} onChange={() => toggleAxis(axis)} />{axis}</label>)}</div></fieldset>{mode === "similarities_and_differences" && <div className="space-y-3"><div className="flex items-center justify-between"><p className="form-label">共通点</p><button className="button-secondary min-h-8 px-2 py-1 text-xs" type="button" disabled={detail.expected_similarities.length + detail.expected_differences.length >= 4} onClick={() => onChange({ ...detail, expected_similarities: [...detail.expected_similarities, { axis: firstAxis, sharedFeature: "" }] })}>追加</button></div>{detail.expected_similarities.map((point, index) => <div className="grid gap-3 rounded-lg bg-[var(--paper-deep)] p-3 sm:grid-cols-[10rem_1fr_auto]" key={`similarity-${index}`}><FieldSelect label="軸" value={point.axis} onChange={(value) => onChange({ ...detail, expected_similarities: detail.expected_similarities.map((item, itemIndex) => itemIndex === index ? { ...item, axis: comparisonAxisSchema.parse(value) } : item) })} options={comparisonAxisOptions.filter((option) => detail.comparison_axes.includes(option.value))} /><Field label="両対象の共通点" value={point.sharedFeature} onChange={(value) => onChange({ ...detail, expected_similarities: detail.expected_similarities.map((item, itemIndex) => itemIndex === index ? { ...item, sharedFeature: value } : item) })} /><button className="button-ghost self-end text-xs" type="button" onClick={() => onChange({ ...detail, expected_similarities: detail.expected_similarities.filter((_, itemIndex) => itemIndex !== index) })}>削除</button></div>)}</div>}<div className="space-y-3"><div className="flex items-center justify-between"><p className="form-label">相違点</p><button className="button-secondary min-h-8 px-2 py-1 text-xs" type="button" disabled={detail.expected_similarities.length + detail.expected_differences.length >= 4} onClick={() => onChange({ ...detail, expected_differences: [...detail.expected_differences, { axis: firstAxis, subjectAFeature: "", subjectBFeature: "" }] })}>追加</button></div>{detail.expected_differences.map((point, index) => <div className="space-y-3 rounded-lg bg-[var(--paper-deep)] p-3" key={`difference-${index}`}><div className="flex items-end gap-3"><div className="w-40"><FieldSelect label="軸" value={point.axis} onChange={(value) => onChange({ ...detail, expected_differences: detail.expected_differences.map((item, itemIndex) => itemIndex === index ? { ...item, axis: comparisonAxisSchema.parse(value) } : item) })} options={comparisonAxisOptions.filter((option) => detail.comparison_axes.includes(option.value))} /></div><button className="button-ghost text-xs" type="button" onClick={() => onChange({ ...detail, expected_differences: detail.expected_differences.filter((_, itemIndex) => itemIndex !== index) })}>削除</button></div><div className="grid gap-3 sm:grid-cols-2"><Field label={detail.subject_a || "対象A"} value={point.subjectAFeature} onChange={(value) => onChange({ ...detail, expected_differences: detail.expected_differences.map((item, itemIndex) => itemIndex === index ? { ...item, subjectAFeature: value } : item) })} /><Field label={detail.subject_b || "対象B"} value={point.subjectBFeature} onChange={(value) => onChange({ ...detail, expected_differences: detail.expected_differences.map((item, itemIndex) => itemIndex === index ? { ...item, subjectBFeature: value } : item) })} /></div></div>)}</div><p className="text-[11px] text-[var(--muted)]">保存後はGroundingを再検証し、再承認が必要です。モバイルでは各軸を縦並びで表示します。</p></section>;
+}
 
 function Badge({ children }: { children: React.ReactNode }) {
   return <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[10px] font-semibold">{children}</span>;

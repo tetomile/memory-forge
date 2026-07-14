@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       knowledgeItemId: parsed.data.knowledgeItemId,
       manualOverride: parsed.data.manualOverride,
       manualDirection: parsed.data.manualDirection,
+      manualComparisonMode: parsed.data.manualComparisonMode,
       status: "previewed",
     });
     const common = {

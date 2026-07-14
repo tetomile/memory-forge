@@ -17,8 +17,10 @@ import {
 } from "@/features/medical-taxonomy/schema";
 import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
 import { causalEvidenceStatusValues } from "@/features/cause-effect/validation";
+import { comparisonAxisSchema, comparisonModeSchema } from "@/features/compare-contrast/schema";
+import { comparisonEvidenceStatusValues } from "@/features/compare-contrast/validation";
 
-export const QUESTION_ROUTER_VERSION = "question-router-v2" as const;
+export const QUESTION_ROUTER_VERSION = "question-router-v3" as const;
 
 export const questionRouteReasonCodeSchema = z.enum([
   "user_preference",
@@ -41,6 +43,15 @@ export const questionRouteReasonCodeSchema = z.enum([
   "causal_direction_ambiguous",
   "association_only",
   "cause_effect_fallback_to_atomic",
+  "explicit_comparison_supported",
+  "differential_comparison",
+  "distinguishing_feature_required",
+  "shared_axes_supported",
+  "comparison_evidence_missing",
+  "comparison_subject_missing",
+  "comparison_axis_mismatch",
+  "insufficient_difference",
+  "compare_contrast_fallback_to_atomic",
 ]);
 
 export const duplicateControlActionSchema = z.enum([
@@ -90,10 +101,18 @@ export const questionRouteInputSchema = z.object({
   existingObjects: z.array(routerExistingObjectSchema),
   manualOverride: learningObjectTypeSchema.nullable().default(null),
   manualDirection: causeEffectDirectionSchema.nullable().default(null),
+  manualComparisonMode: comparisonModeSchema.nullable().default(null),
   causalEvidence: z.object({
     status: z.enum(causalEvidenceStatusValues),
     direction: causeEffectDirectionSchema.nullable(),
   }).default({ status: "missing", direction: null }),
+  comparisonEvidence: z.object({
+    status: z.enum(comparisonEvidenceStatusValues),
+    subjectA: z.string().nullable(),
+    subjectB: z.string().nullable(),
+    axes: z.array(comparisonAxisSchema).max(10),
+    recommendedMode: comparisonModeSchema.nullable(),
+  }).default({ status: "missing_subject", subjectA: null, subjectB: null, axes: [], recommendedMode: null }),
 });
 
 export const questionRouteResultSchema = z.object({
@@ -111,6 +130,9 @@ export const questionRouteResultSchema = z.object({
   existingLearningObjectId: z.uuid().nullable(),
   manualOverride: learningObjectTypeSchema.nullable(),
   causeEffectDirection: causeEffectDirectionSchema.nullable(),
+  comparisonMode: comparisonModeSchema.nullable(),
+  comparisonSubjects: z.object({ subjectA: z.string(), subjectB: z.string() }).nullable(),
+  comparisonAxes: z.array(comparisonAxisSchema),
 });
 
 export const questionRouteRequestSchema = z.object({
@@ -118,6 +140,7 @@ export const questionRouteRequestSchema = z.object({
   manualOverride: learningObjectTypeSchema.nullable().default(null),
   originalQuestionType: learningObjectTypeSchema.nullable().default(null),
   manualDirection: causeEffectDirectionSchema.nullable().default(null),
+  manualComparisonMode: comparisonModeSchema.nullable().default(null),
 });
 
 export const questionGenerationRequestSchema = questionRouteRequestSchema.extend({

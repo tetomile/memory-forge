@@ -135,3 +135,9 @@ route decisionは生成前に保存する。approved、user-edited、user-confir
 `question-router-v2`は医学taxonomyを候補選択に使えるが、Cause/Effect生成にはsource excerpt内の単一かつ明示的な因果表現と方向を別途要求する。関連・相関、根拠欠落、方向曖昧、複数因果ではAtomic Q&Aへ縮退し、理由をroute snapshotへ残す。generic courseは自動Cause/Effectにせず、同じ根拠条件を満たすmanual overrideだけを許す。
 
 Cause/Effectは既存Learning Object/approval/Grounding/Study/FSRS境界を再利用する。causeとeffectは正規化完全包含で確認し、80% bigramのような近似は「前負荷」と「後負荷」の誤同一視を避けるため因果項へ使わない。弱い因果根拠を自動承認せず、user-edited/confirmed/reviewed内容を再処理で上書きしない。
+
+## D-033 — Compare/Contrast requires paired source evidence and shared axes
+
+`question-router-v3`はtaxonomyを候補信号にだけ使い、source内の明示された2対象、両方に適用できる2〜4軸、少なくとも1つの支持された差異がなければCompare/Contrastを選ばない。generic courseは自動選択せず、manual overrideも同じ根拠条件を要求する。不足時はAtomic Q&Aへfallbackし理由をsnapshotへ残す。
+
+比較は`compare-contrast-v1`の構造化pointとして保存し、自由文表や外部知識で穴埋めしない。既存Learning Object/approval/Grounding/Study/FSRS境界を再利用し、編集はrevisionと再確認を必須にする。protected objectは上書きせず、Product Eventは本文を持たない観測に限定する。

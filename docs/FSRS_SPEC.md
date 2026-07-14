@@ -34,3 +34,5 @@ Daily PrescriptionはFSRSの代替schedulerではない。`daily_study_minutes`�
 P6-P1-01 taxonomyは医学コースの`state === null`な新規候補のtie-breakerにだけ使う。confirmedまたはsafe deterministic backfillだけを有効とし、rejectedや未確認generation suggestionは無視する。taxonomyはreview state、difficulty、stability、retrievability、due、lapses、rating処理を更新しない。
 
 P6-P1-03の`cause_effect`もAtomic/Clozeと同じCardとして扱う。type/direction/cause/effectは表示・回答対象の構造であり、Again/Hard/Good/Easy、`record_study_review`、ts-fsrs adapter、review state/log、due計算を分岐させない。Daily Prescriptionは実測がないCause/Effect新規項目に75秒の表示用初期見積りを使えるが、due/overdue優先とFSRS内部値は変更しない。
+
+P6-P1-04の`compare_contrast`も同じCardとして扱う。mode、subjects、axes、structured pointsは出題/回答後表示だけに使い、Again/Hard/Good/Easy、`record_study_review`、ts-fsrs adapter、state/log/dueを分岐させない。Daily Prescriptionは実測のない新規Compare/Contrastへ90秒の表示用見積りを使えるが、overdue/due優先とFSRS内部値を変更しない。

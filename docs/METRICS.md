@@ -131,3 +131,7 @@ Implemented events are `question_route_previewed`, `question_route_overridden`, 
 ## P6-P1-03 Cause/Effect measures
 
 Existing type-grouped approval, edit, rejection, weak-grounding, feedback, recall, response-time, and Product Event metrics now include `cause_effect`; no event name was added. Router v2 reason codes measure explicit causal selection versus missing/ambiguous/association-only fallback without storing source content. Cause/Effect recalls contribute to WVRR only under the same approved-grounded, delayed, pre-reveal, persisted-review conditions as Atomic/Cloze.
+
+## P6-P1-04 Compare/Contrast measures
+
+The same type-grouped approval/edit/rejection/Grounding/feedback/recall/response-time metrics now accept `compare_contrast`. Router v3 reason codes distinguish supported comparison routing from missing subject, axis mismatch, insufficient difference, and Atomic fallback without storing subjects, axes, comparison text, prompt, answer, or excerpt in Product Events. Comparison recalls use the unchanged approved-grounded, pre-reveal, persisted FSRS review rules; mode/axis text remains domain data rather than analytics properties.

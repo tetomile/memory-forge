@@ -70,6 +70,26 @@ describe("deterministic Learning Object grounding", () => {
     expect(association.groundingStatus).toBe("weak_evidence");
   });
 
+  it("grounds structured Compare/Contrast and rejects unsupported comparison points", () => {
+    const evidence = "喘息とCOPDを比較すると、症状では喘息は変動性、COPDは持続性で異なる。一方、治療では喘息は吸入ステロイド、COPDは気管支拡張薬で異なる。";
+    const grounded = evaluateGrounding(base({
+      type: "compare_contrast", comparisonMode: "differences_only", subjectA: "喘息", subjectB: "COPD",
+      comparisonAxes: ["symptoms", "treatment"], expectedSimilarities: [],
+      expectedDifferences: [{ axis: "symptoms", subjectAFeature: "変動性", subjectBFeature: "持続性" }, { axis: "treatment", subjectAFeature: "吸入ステロイド", subjectBFeature: "気管支拡張薬" }],
+      sourceExcerpt: evidence, answer: "変動性", sourceChunks: [chunk({ rawContent: evidence })],
+    }));
+    expect(grounded).toEqual({ qualityFlags: [], groundingStatus: "grounded" });
+    const weak = evaluateGrounding(base({
+      type: "compare_contrast", comparisonMode: "differences_only", subjectA: "喘息", subjectB: "COPD",
+      comparisonAxes: ["symptoms", "treatment"], expectedSimilarities: [],
+      expectedDifferences: [{ axis: "symptoms", subjectAFeature: "外部知識", subjectBFeature: "持続性" }, { axis: "treatment", subjectAFeature: "吸入ステロイド", subjectBFeature: "気管支拡張薬" }],
+      sourceExcerpt: evidence, answer: "持続性", sourceChunks: [chunk({ rawContent: evidence })],
+    }));
+    expect(weak.qualityFlags).toContain("missing_difference_support");
+    expect(weak.qualityFlags).toContain("axis_not_shared");
+    expect(weak.groundingStatus).toBe("weak_evidence");
+  });
+
   it("uses the documented deterministic status priority", () => {
     const cases: Array<{ flags: GroundingQualityFlag[]; status: string }> = [
       { flags: ["answer_not_supported", "missing_source_chunk"], status: "missing_source" },

@@ -124,3 +124,11 @@ Onboarding state has owner-only select and no direct authenticated mutation gran
 - PDF text remains untrusted data. Taxonomy never proves causation: explicit cause/effect support, one causal marker, direction/answer agreement, and association-only/multiple-claim rejection are checked before approval and by Grounding.
 - Weak or ambiguous causal objects cannot enter `create_study_session`, which still requires owner, `approved`, and `grounded`. Foreign revalidation, session insertion, source mixing, route decision, and signed URL access are denied in both user directions.
 - Existing Product Event names are reused with `question_type = cause_effect`; event failure cannot roll back generation, approval, Grounding, review, or FSRS state.
+
+## P6-P1-04 Compare/Contrast controls
+
+- Compare/Contrast stays in the existing owner-scoped Learning Object, route-decision, private Storage, signed-URL, and approval model. Route/API inputs contain no user ID; service-role credentials remain server maintenance only.
+- Database and Zod shape validation require two distinct subjects, allowed shared axes, exact structured point keys, bounded scope, and compatible mode. Non-comparison rows cannot carry comparison fields.
+- PDF text remains untrusted. Taxonomy does not prove a comparison; subject, axis, similarity, difference, distinguishing feature, and answer-leak checks must pass against owned document chunks before `approved && grounded` Study access.
+- Comparison edits create revisions, set `user_edited`, remove approval, and invalidate Grounding. Automatic generation/regeneration does not overwrite protected content.
+- Fresh local Auth users verified bidirectional read/update/delete, Grounding/Feedback/Study RPC, route user-ID forgery, source provenance, and private signed-URL denial. Existing content-free Product Events accept only type/version/reason metadata and fail independently.

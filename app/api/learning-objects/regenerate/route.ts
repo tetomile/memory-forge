@@ -49,11 +49,15 @@ export async function POST(request: NextRequest) {
     const isCauseEffect = parsed.data.target === "object"
       ? parsed.data.scope === "force_cause_effect"
       : parsed.data.forceType === "cause_effect";
+    const isCompareContrast = parsed.data.target === "object"
+      ? parsed.data.scope === "force_compare_contrast"
+      : parsed.data.forceType === "compare_contrast";
     const generationProvenance = {
       schemaVersion: GENERATION_PROVENANCE_SCHEMA_VERSION,
       providerId: "openai",
       modelId: openAIEnv.model,
-      promptVersion: isCauseEffect ? "learning-object-cause-effect-v1" : "learning-object-v1",
+      promptVersion: isCauseEffect ? "learning-object-cause-effect-v1"
+        : isCompareContrast ? "learning-object-compare-contrast-v1" : "learning-object-v1",
       routerVersion: null,
       routeDecisionId: null,
     } as const;

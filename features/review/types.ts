@@ -2,6 +2,7 @@ import type { LearningObjectType } from "@/features/learning/schema";
 import type { KnowledgeImportance } from "@/features/knowledge/types";
 import type { GroundingQualityFlag, GroundingStatus } from "@/features/grounding/quality";
 import type { CauseEffectDirection } from "@/features/cause-effect/schema";
+import type { ComparisonAxis, ComparisonDifference, ComparisonMode, ComparisonSimilarity } from "@/features/compare-contrast/schema";
 
 export type ReviewRating = "again" | "hard" | "good" | "easy";
 export type FsrsState = "new" | "learning" | "review" | "relearning";
@@ -38,6 +39,12 @@ export type ApprovedLearningObject = {
   causeEffectDirection?: CauseEffectDirection | null;
   cause?: string | null;
   effect?: string | null;
+  comparisonMode?: ComparisonMode | null;
+  subjectA?: string | null;
+  subjectB?: string | null;
+  comparisonAxes?: ComparisonAxis[];
+  expectedSimilarities?: ComparisonSimilarity[];
+  expectedDifferences?: ComparisonDifference[];
   prompt: string;
   answer: string;
   acceptedAnswers: string[];

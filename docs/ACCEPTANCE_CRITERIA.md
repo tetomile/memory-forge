@@ -160,3 +160,11 @@ Historical P6-04 record: at that point P6-07 was unimplemented. P6-07 is now imp
 - [x] Knowledge UI supports recommendation, manual Atomic/Cloze/Cause-Effect, direction, reasons, duplicate protection, generation, and explicit regeneration. List/detail and answer reveal display direction, cause/effect, explanation, PDF/pages/excerpt.
 - [x] Existing Feedback, four-rating FSRS, due scheduling, Prescription completion, Dashboard/type metrics, Sample Course, Generic, Atomic, and Cloze paths remain compatible; no new Product Event name is introduced.
 - [x] Fresh Migration, both directions, 2-user RLS/RPC/Storage/source-mixing denial, event isolation, Unit/Integration tests, and quality gates are recorded in [P6_P1_03_CAUSE_EFFECT_VERIFICATION.md](P6_P1_03_CAUSE_EFFECT_VERIFICATION.md).
+
+### P6-P1-04 — Compare/Contrast Learning Objects
+
+- [x] `compare_contrast` has a versioned Zod/schema contract for three modes, two distinct subjects, two to four allowed shared axes, structured similarities/differences, accepted answers, explanation, PDF provenance, and bounded generation provenance.
+- [x] Router v3 requires explicit paired source evidence and a supported difference; subject/axis/difference insufficiency and generic automatic routing fall back to Atomic with typed reasons. Manual mode selection uses the same evidence boundary.
+- [x] Provider output, provenance, source support, axis coverage, distinguishing feature, scope, and answer leak are validated before an unapproved candidate is saved. Protected objects are not overwritten.
+- [x] Dedicated Grounding and revision invalidation require `approved && grounded`; list/detail/edit, source/pages/excerpt, vertical mobile answer reveal, Feedback, Study, four-rating FSRS, Prescription, Dashboard, and type metrics are connected.
+- [x] Fresh 16-Migration reset, all three modes, real two-user RLS/RPC/Storage, edit/revalidation, event isolation, Atomic/Cloze/Cause-Effect/Generic/Sample regressions, Unit/Integration tests, and quality gates are recorded in [P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md](P6_P1_04_COMPARE_CONTRAST_VERIFICATION.md).

@@ -21,6 +21,12 @@ import {
   knowledgeStatusSchema,
 } from "@/features/knowledge/schema";
 import { causeEffectDirectionSchema, generationProvenanceSchema } from "@/features/cause-effect/schema";
+import {
+  comparisonAxisSchema,
+  comparisonDifferenceSchema,
+  comparisonModeSchema,
+  comparisonSimilaritySchema,
+} from "@/features/compare-contrast/schema";
 
 const sourceRowSchema = z.object({
   id: z.uuid(),
@@ -69,10 +75,16 @@ const objectRowSchema = z.object({
   id: z.uuid(),
   knowledge_item_id: z.uuid(),
   type: learningObjectTypeSchema,
-  schema_version: z.enum(["learning-object-v1", "cause-effect-v1"]),
+  schema_version: z.enum(["learning-object-v1", "cause-effect-v1", "compare-contrast-v1"]),
   cause_effect_direction: causeEffectDirectionSchema.nullable(),
   cause: z.string().nullable(),
   effect: z.string().nullable(),
+  comparison_mode: comparisonModeSchema.nullable(),
+  subject_a: z.string().nullable(),
+  subject_b: z.string().nullable(),
+  comparison_axes: z.array(comparisonAxisSchema),
+  expected_similarities: z.array(comparisonSimilaritySchema),
+  expected_differences: z.array(comparisonDifferenceSchema),
   generation_provenance: generationProvenanceSchema,
   prompt: z.string(),
   answer: z.string(),
@@ -285,6 +297,7 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
       .from("learning_objects")
       .select(`
         id, knowledge_item_id, type, schema_version, cause_effect_direction, cause, effect,
+        comparison_mode, subject_a, subject_b, comparison_axes, expected_similarities, expected_differences,
         generation_provenance, prompt, answer, accepted_answers, explanation,
         hint, misconception, importance, estimated_difficulty, ai_confidence,
         source_document_id, source_page_start, source_page_end, source_excerpt,
@@ -381,6 +394,12 @@ export class SupabaseLearningObjectRepository implements LearningObjectRepositor
       cause_effect_direction: object.direction,
       cause: object.cause,
       effect: object.effect,
+      comparison_mode: object.comparisonMode,
+      subject_a: object.subjectA,
+      subject_b: object.subjectB,
+      comparison_axes: object.comparisonAxes,
+      expected_similarities: object.expectedSimilarities,
+      expected_differences: object.expectedDifferences,
       generation_provenance: object.generationProvenance,
       prompt: object.prompt,
       normalized_prompt: object.normalizedPrompt,
@@ -485,6 +504,12 @@ function mapExistingObject(row: z.infer<typeof objectRowSchema>): ExistingLearni
     direction: row.cause_effect_direction,
     cause: row.cause,
     effect: row.effect,
+    comparisonMode: row.comparison_mode,
+    subjectA: row.subject_a,
+    subjectB: row.subject_b,
+    comparisonAxes: row.comparison_axes,
+    expectedSimilarities: row.expected_similarities,
+    expectedDifferences: row.expected_differences,
     generationProvenance: row.generation_provenance,
     prompt: row.prompt,
     answer: row.answer,

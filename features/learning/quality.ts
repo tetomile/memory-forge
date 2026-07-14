@@ -7,6 +7,13 @@ import {
   hasLexicalSupport,
   isCauseEffectTargetVariant,
 } from "@/features/cause-effect/validation";
+import {
+  axesApplyToBothSubjects,
+  comparePointHasSupport,
+  comparisonPointsHaveSupport,
+  detectComparisonEvidence,
+  hasComparisonAxisSupport,
+} from "@/features/compare-contrast/validation";
 
 export const LEARNING_OBJECT_QUALITY_CONFIG = Object.freeze({
   minimumAiConfidence: 0.75,
@@ -142,6 +149,61 @@ export function validateLearningObjectQuality(
     }
     if ((candidate.prompt.match(/[?？]/gu)?.length ?? 0) > 1 || /(?:\n\s*[-*・]|(?:および|また).+(?:何|どの|なぜ))/u.test(candidate.prompt)) {
       issues.push({ code: "multiple_causal_claims", severity: "reject", message: "問題文は一つの因果関係だけを問う必要があります" });
+    }
+  }
+  if (candidate.type === "compare_contrast" && candidate.comparisonMode && candidate.subjectA && candidate.subjectB) {
+    const comparisonEvidence = detectComparisonEvidence(candidate.sourceExcerpt);
+    if (!comparePointHasSupport(candidate.sourceExcerpt, candidate.subjectA)) {
+      issues.push({ code: "missing_subject_a_support", severity: "reject", message: "subjectAを根拠文章で確認できません" });
+    }
+    if (!comparePointHasSupport(candidate.sourceExcerpt, candidate.subjectB)) {
+      issues.push({ code: "missing_subject_b_support", severity: "reject", message: "subjectBを根拠文章で確認できません" });
+    }
+    if (candidate.comparisonAxes.some((axis) => !hasComparisonAxisSupport(candidate.sourceExcerpt, axis))) {
+      issues.push({ code: "missing_comparison_axis", severity: "reject", message: "比較軸を根拠文章で確認できません" });
+    }
+    if (comparisonEvidence.status === "missing_axis" || comparisonEvidence.status === "axis_mismatch") {
+      issues.push({ code: "comparison_axis_mismatch", severity: "reject", message: "明示的な共通比較軸が不足しています" });
+    }
+    if (comparisonEvidence.status === "insufficient_difference") {
+      issues.push({ code: "insufficient_difference", severity: "reject", message: "有意味な差異を根拠文章で確認できません" });
+    }
+    if (comparisonEvidence.status === "missing_subject") {
+      issues.push({ code: "comparison_subject_missing", severity: "reject", message: "2つの比較対象を根拠文章から特定できません" });
+    }
+    const support = comparisonPointsHaveSupport(candidate.sourceExcerpt, candidate.expectedSimilarities, candidate.expectedDifferences);
+    if (!support.similarities) {
+      issues.push({ code: "missing_similarity_support", severity: "reject", message: "類似点を根拠文章で確認できません" });
+    }
+    if (!support.differences) {
+      issues.push({ code: "missing_difference_support", severity: "reject", message: "相違点を根拠文章で確認できません" });
+    }
+    if (!axesApplyToBothSubjects({
+      evidence: candidate.sourceExcerpt,
+      subjectA: candidate.subjectA,
+      subjectB: candidate.subjectB,
+      differences: candidate.expectedDifferences,
+    })) {
+      issues.push({ code: "axis_not_shared", severity: "reject", message: "比較軸を両対象へ適用できません" });
+    }
+    if (candidate.comparisonMode === "choose_distinguishing_feature") {
+      const supportedFeatures = candidate.expectedDifferences.flatMap((point) => [point.subjectAFeature, point.subjectBFeature]);
+      if (!supportedFeatures.some((feature) => normalizeLearningText(feature) === normalizeLearningText(candidate.answer))) {
+        issues.push({ code: "insufficient_distinguishing_feature", severity: "reject", message: "回答が根拠内の識別点と一致しません" });
+      }
+    }
+    if (candidate.expectedDifferences.length === 0) {
+      issues.push({ code: "insufficient_difference", severity: "reject", message: "有意味な相違点がありません" });
+    }
+    if (candidate.comparisonAxes.length > 4
+      || candidate.expectedSimilarities.length + candidate.expectedDifferences.length > 4) {
+      issues.push({ code: "excessive_comparison_scope", severity: "reject", message: "比較範囲が一問として過剰です" });
+    }
+    if (promptLeaksAnswer(candidate)) {
+      issues.push({ code: "comparison_answer_leak", severity: "review", message: "比較問題文に答えが露出しています" });
+    }
+    if (candidate.acceptedAnswers.some((answer) => !comparePointHasSupport(candidate.sourceExcerpt, answer))) {
+      issues.push({ code: "unsupported_accepted_answer", severity: "reject", message: "許容解答に根拠外の比較内容があります" });
     }
   }
   return issues;

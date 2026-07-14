@@ -130,7 +130,7 @@ export function isRetentionDayActive(input: {
 export type VerifiedRetainedRecall = {
   reviewedAt: string;
   courseId: string;
-  questionType: "atomic_qa" | "cloze" | "cause_effect";
+  questionType: "atomic_qa" | "cloze" | "cause_effect" | "compare_contrast";
   rating: "again" | "hard" | "good" | "easy";
   approved: boolean;
   grounded: boolean;
@@ -163,7 +163,7 @@ export type WeeklyVerifiedRetainedRecallMetrics = {
   previousWeekCount: number;
   weekOverWeekChange: number | null;
   courseBreakdown: Array<{ courseId: string; count: number }>;
-  questionTypeBreakdown: Array<{ questionType: "atomic_qa" | "cloze" | "cause_effect"; count: number }>;
+  questionTypeBreakdown: Array<{ questionType: "atomic_qa" | "cloze" | "cause_effect" | "compare_contrast"; count: number }>;
 };
 
 export function weeklyVerifiedRetainedRecallMetrics(
@@ -179,7 +179,7 @@ export function weeklyVerifiedRetainedRecallMetrics(
     weekOverWeekChange: previous.length === 0 ? null : (current.length - previous.length) / previous.length,
     courseBreakdown: countBy(current, (recall) => recall.courseId).map(([courseId, count]) => ({ courseId, count })),
     questionTypeBreakdown: countBy(current, (recall) => recall.questionType)
-      .map(([questionType, count]) => ({ questionType: questionType as "atomic_qa" | "cloze" | "cause_effect", count })),
+      .map(([questionType, count]) => ({ questionType: questionType as "atomic_qa" | "cloze" | "cause_effect" | "compare_contrast", count })),
   };
 }
 

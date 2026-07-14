@@ -19,6 +19,7 @@ import type {
   LearningObjectValidationInput,
   PersistableLearningObject,
 } from "@/features/learning/types";
+import type { ComparisonMode } from "@/features/compare-contrast/schema";
 
 const documentId = "10000000-0000-4000-8000-000000000001";
 const courseId = "20000000-0000-4000-8000-000000000001";
@@ -59,7 +60,7 @@ class FakeProvider implements LearningContentProvider {
       this.failedOnce.add(input.source.id);
       throw new Error("temporary provider failure");
     }
-    return outputFor(input.source, input.forceType ?? "atomic_qa");
+    return outputFor(input.source, input.forceType ?? "atomic_qa", input.comparisonMode);
   }
 
   async validateLearningObjects(input: LearningObjectValidationInput): Promise<unknown> {
@@ -73,7 +74,7 @@ class FakeProvider implements LearningContentProvider {
   }
 
   async regenerateLearningObject(input: LearningObjectRegenerationInput): Promise<unknown> {
-    const generated = outputFor(input.source, input.forceType ?? input.existing.type) as { objects: Array<Record<string, unknown>> };
+    const generated = outputFor(input.source, input.forceType ?? input.existing.type, input.comparisonMode ?? input.existing.comparisonMode ?? undefined) as { objects: Array<Record<string, unknown>> };
     const first = generated.objects[0];
     if (first) first.prompt = input.scope === "explanation_only" ? input.existing.prompt : `${String(first.prompt)}（改善候補）`;
     return generated;
@@ -245,6 +246,31 @@ describe("Learning Object pipeline integration", () => {
     });
   });
 
+  it.each(["similarities_and_differences", "differences_only", "choose_distinguishing_feature"] as const)("persists Compare/Contrast mode %s through the fake provider pipeline", async (comparisonMode) => {
+    const repository = new MemoryRepository();
+    const provider = new FakeProvider();
+    const knowledge: LearningKnowledgeSource = {
+      ...source(`60000000-0000-4000-8000-00000000010${comparisonMode === "similarities_and_differences" ? "5" : comparisonMode === "differences_only" ? "6" : "7"}`, "変動性"),
+      category: "comparison",
+      description: "喘息とCOPDを症状と治療で比較する。",
+      sourceExcerpt: "喘息とCOPDを比較すると、共通点として気流制限がある。症状では喘息は変動性、COPDは持続性で異なる。一方、治療では喘息は吸入ステロイド、COPDは気管支拡張薬で異なる。",
+    };
+    repository.sources.set(knowledge.id, knowledge);
+    const result = await processLearningObjectForKnowledgeItem({
+      knowledgeItemId: knowledge.id,
+      repository,
+      provider,
+      forceType: "compare_contrast",
+      comparisonMode,
+      generationProvenance: { schemaVersion: "generation-provenance-v1", providerId: "fake", modelId: "fake-v1", promptVersion: "learning-object-compare-contrast-v1", routerVersion: "question-router-v3", routeDecisionId: null },
+    });
+    expect(result.status).toBe("completed");
+    expect(repository.objects[0]).toMatchObject({
+      type: "compare_contrast", schemaVersion: "compare-contrast-v1", comparisonMode,
+      subjectA: "喘息", subjectB: "COPD", comparisonAxes: ["symptoms", "treatment"], status: "draft",
+    });
+  });
+
   it("retries only the failed Knowledge Item and keeps successful objects", async () => {
     const repository = new MemoryRepository();
     const provider = new FakeProvider();
@@ -307,7 +333,7 @@ class ForceClozeProvider implements LearningContentProvider {
   regenerateLearningObject(input: LearningObjectRegenerationInput) { return this.delegate.regenerateLearningObject(input); }
 }
 
-function outputFor(item: LearningKnowledgeSource, type: "atomic_qa" | "cloze" | "cause_effect") {
+function outputFor(item: LearningKnowledgeSource, type: "atomic_qa" | "cloze" | "cause_effect" | "compare_contrast", comparisonMode: ComparisonMode = "differences_only") {
   const answer = item.sourceExcerpt.match(/まず(.+?)を投与/u)?.[1] ?? item.title;
   if (type === "cause_effect") return {
     objects: [{
@@ -320,6 +346,27 @@ function outputFor(item: LearningKnowledgeSource, type: "atomic_qa" | "cloze" | 
       sourcePageEnd: item.sourcePageEnd, sourceExcerpt: item.sourceExcerpt, sourceChunkIds: item.sourceChunkIds,
     }],
   };
+  if (type === "compare_contrast") {
+    const similarities = comparisonMode === "similarities_and_differences"
+      ? [{ axis: "symptoms", sharedFeature: "気流制限" }]
+      : [];
+    const differences = comparisonMode === "similarities_and_differences"
+      ? [{ axis: "treatment", subjectAFeature: "吸入ステロイド", subjectBFeature: "気管支拡張薬" }]
+      : [
+          { axis: "symptoms", subjectAFeature: "変動性", subjectBFeature: "持続性" },
+          { axis: "treatment", subjectAFeature: "吸入ステロイド", subjectBFeature: "気管支拡張薬" },
+        ];
+    return { objects: [{
+      localId: `card-${item.id.slice(-4)}`, type, schemaVersion: "compare-contrast-v1", direction: null, cause: null, effect: null,
+      comparisonMode, subjectA: "喘息", subjectB: "COPD", comparisonAxes: ["symptoms", "treatment"],
+      expectedSimilarities: similarities, expectedDifferences: differences,
+      prompt: "喘息とCOPDの特徴を比較してください。", answer: comparisonMode === "choose_distinguishing_feature" ? "変動性" : "吸入ステロイド",
+      acceptedAnswers: [], explanation: "根拠文章の症状と治療の軸で比較する。", hint: null, misconception: null,
+      importance: item.importance, estimatedDifficulty: item.estimatedDifficulty, aiConfidence: item.aiConfidence,
+      sourceDocumentId: item.sourceDocumentId, sourcePageStart: item.sourcePageStart, sourcePageEnd: item.sourcePageEnd,
+      sourceExcerpt: item.sourceExcerpt, sourceChunkIds: item.sourceChunkIds,
+    }] };
+  }
   return {
     objects: [{
       localId: `card-${item.id.slice(-4)}`,
@@ -355,6 +402,12 @@ function toExisting(object: StoredLearningObject): ExistingLearningObject {
     direction: object.direction,
     cause: object.cause,
     effect: object.effect,
+    comparisonMode: object.comparisonMode,
+    subjectA: object.subjectA,
+    subjectB: object.subjectB,
+    comparisonAxes: object.comparisonAxes,
+    expectedSimilarities: object.expectedSimilarities,
+    expectedDifferences: object.expectedDifferences,
     generationProvenance: object.generationProvenance,
     prompt: object.prompt,
     answer: object.answer,

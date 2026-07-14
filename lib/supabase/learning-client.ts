@@ -10,6 +10,8 @@ import {
   type QuestionRouteApiResult,
 } from "@/features/question-router/schema";
 import { causeEffectDirectionSchema } from "@/features/cause-effect/schema";
+import { comparisonModeSchema } from "@/features/compare-contrast/schema";
+import type { ComparisonAxis, ComparisonDifference, ComparisonSimilarity } from "@/features/compare-contrast/schema";
 
 const processResultSchema = z.object({
   knowledgeItemId: z.uuid(),
@@ -27,7 +29,7 @@ const errorSchema = z.object({ error: z.string() });
 
 export async function processLearningObject(
   knowledgeItemId: string,
-  options: { manualOverride?: z.infer<typeof learningObjectTypeSchema> | null; manualDirection?: z.infer<typeof causeEffectDirectionSchema> | null; explicitRegeneration?: boolean } = {},
+  options: { manualOverride?: z.infer<typeof learningObjectTypeSchema> | null; manualDirection?: z.infer<typeof causeEffectDirectionSchema> | null; manualComparisonMode?: z.infer<typeof comparisonModeSchema> | null; explicitRegeneration?: boolean } = {},
 ) {
   const response = await fetch("/api/learning-objects/process", {
     method: "POST",
@@ -36,6 +38,7 @@ export async function processLearningObject(
       knowledgeItemId,
       manualOverride: options.manualOverride ?? null,
       manualDirection: options.manualDirection ?? null,
+      manualComparisonMode: options.manualComparisonMode ?? null,
       explicitRegeneration: options.explicitRegeneration ?? false,
     }),
   });
@@ -51,11 +54,12 @@ export async function previewQuestionRoute(
   manualOverride: z.infer<typeof learningObjectTypeSchema> | null = null,
   originalQuestionType: z.infer<typeof learningObjectTypeSchema> | null = null,
   manualDirection: z.infer<typeof causeEffectDirectionSchema> | null = null,
+  manualComparisonMode: z.infer<typeof comparisonModeSchema> | null = null,
 ): Promise<QuestionRouteApiResult> {
   const response = await fetch("/api/learning-objects/route", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ knowledgeItemId, manualOverride, originalQuestionType, manualDirection }),
+    body: JSON.stringify({ knowledgeItemId, manualOverride, originalQuestionType, manualDirection, manualComparisonMode }),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorSchema.safeParse(body).data?.error ?? "問題形式を判定できませんでした");
@@ -83,6 +87,12 @@ export type LearningObjectEdit = {
   direction: z.infer<typeof causeEffectDirectionSchema> | null;
   cause: string | null;
   effect: string | null;
+  comparisonMode: z.infer<typeof comparisonModeSchema> | null;
+  subjectA: string | null;
+  subjectB: string | null;
+  comparisonAxes: ComparisonAxis[];
+  expectedSimilarities: ComparisonSimilarity[];
+  expectedDifferences: ComparisonDifference[];
   prompt: string;
   answer: string;
   acceptedAnswers: string[];

@@ -32,6 +32,9 @@ export function parseAndGroundLearningObjects(
   if (parsed.data.objects.filter((candidate) => candidate.type === "cause_effect").length > 1) {
     throw new LearningObjectGroundingError("1つのKnowledge Itemから生成できるCause/Effect候補は1件です");
   }
+  if (parsed.data.objects.filter((candidate) => candidate.type === "compare_contrast").length > 1) {
+    throw new LearningObjectGroundingError("1つのKnowledge Itemから生成できるCompare/Contrast候補は1件です");
+  }
   return parsed.data.objects.map((candidate) => {
     if (localIds.has(candidate.localId)) {
       throw new LearningObjectGroundingError(`localId ${candidate.localId} が重複しています`);
