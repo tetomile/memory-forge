@@ -39,6 +39,21 @@ export async function POST(request: NextRequest) {
     });
     await trackCompletedPrescriptionIfNeeded(supabase, parsed.data.sessionId);
     await refreshActivationAfterRecall(supabase);
+    if (result.isRecallRepair && result.repairReason) {
+      await trackProductEventBestEffort(supabase, {
+        eventName: "recall_repair_completed",
+        eventVersion: PRODUCT_EVENT_VERSION,
+        source: "route_handler",
+        routeKey: "study_session",
+        entityIds: {
+          learningObjectId: parsed.data.learningObjectId,
+          studySessionId: parsed.data.sessionId,
+          reviewLogId: result.reviewLogId,
+        },
+        idempotencyKey: productEventIdempotencyKey("recall_repair_completed", result.reviewLogId),
+        properties: { reason_code: result.repairReason },
+      });
+    }
     return NextResponse.json(result);
   } catch (error: unknown) {
     console.error("Study review submit failed", { errorName: error instanceof Error ? error.name : "unknown" });

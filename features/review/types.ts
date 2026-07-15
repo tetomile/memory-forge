@@ -30,6 +30,8 @@ export type StoredReviewState = {
 
 export type ApprovedLearningObject = {
   id: string;
+  /** Present when an object is rendered outside the normal session snapshot. */
+  knowledgeItemId?: string;
   courseId: string;
   courseTitle: string;
   chapter?: string;

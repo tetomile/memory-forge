@@ -42,7 +42,9 @@ test("local beta core flow works and owner data remains private", async ({ page,
   await page.getByText("この問題はどうでしたか？").click();
   await page.getByRole("button", { name: "良い問題" }).click();
   await expect(page.getByRole("button", { name: "良い問題" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Good" }).click();
+  await page.getByRole("button", { name: "Again" }).click();
+  await expect(page.getByRole("heading", { name: "どこでつまずきましたか？" })).toBeVisible();
+  await page.getByRole("button", { name: "今回は回答しない" }).click();
 
   await expect.poll(() => reviewSnapshot(users.owner)).toEqual({ reviews: 1, states: 1, feedback: 1, completedSessionItems: 1 });
 
@@ -61,10 +63,15 @@ test("local beta core flow works and owner data remains private", async ({ page,
 
 async function login(page: Page, user: TestUser): Promise<void> {
   await page.goto("/login");
+  await page.waitForTimeout(1_000);
   const submit = page.getByRole("button", { name: "ログイン" });
+  const email = page.getByLabel("メールアドレス");
+  const password = page.getByLabel("パスワード");
+  await email.fill(user.email);
+  await password.fill(user.password);
+  await expect(email).toHaveValue(user.email);
+  await expect(password).toHaveValue(user.password);
   await expect(submit).toBeEnabled();
-  await page.getByLabel("メールアドレス").fill(user.email);
-  await page.getByLabel("パスワード").fill(user.password);
   const authResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/auth/v1/token"),
   );

@@ -77,6 +77,9 @@ const sessionItemRowSchema = z.object({
 const reviewResultSchema = z.object({
   reviewLogId: z.uuid(), nextDueAt: z.string(), nextState: z.enum(["new", "learning", "review", "relearning"]),
   scheduledDays: z.number().int(), duplicate: z.boolean(),
+  isRecallRepair: z.boolean().optional(),
+  recallRepairId: z.uuid().nullable().optional(),
+  repairReason: z.enum(["knowledge_gap", "confusion", "causal_gap", "question_issue", "skip"]).nullable().optional(),
 });
 const persistedReviewResultSchema = z.object({
   id: z.uuid(),
@@ -184,6 +187,9 @@ export class SupabaseReviewRepository {
     nextDueAt: string;
     nextState: string;
     scheduledDays: number;
+    isRecallRepair: boolean;
+    recallRepairId: string | null;
+    repairReason: "knowledge_gap" | "confusion" | "causal_gap" | "question_issue" | "skip" | null;
   }> {
     const { data: persistedData, error: persistedError } = await this.supabase
       .from("review_logs")
@@ -193,12 +199,40 @@ export class SupabaseReviewRepository {
     if (persistedError) throw new Error(`回答の再送状態を確認できませんでした: ${persistedError.message}`);
     if (persistedData) {
       const persisted = parseOrThrow(persistedReviewResultSchema, persistedData, "保存済み回答");
+      const { data: sessionItemData, error: sessionItemError } = await this.supabase
+        .from("study_session_items")
+        .select("is_recall_repair, recall_repair_id")
+        .eq("review_log_id", persisted.id)
+        .maybeSingle();
+      if (sessionItemError) throw new Error(`再送された回答の種別を確認できませんでした: ${sessionItemError.message}`);
+      const sessionItem = z.object({
+        is_recall_repair: z.boolean(),
+        recall_repair_id: z.uuid().nullable(),
+      }).nullable().safeParse(sessionItemData as unknown);
+      if (!sessionItem.success) throw new Error("再送された回答の種別が不正です");
+      let repairReason: "knowledge_gap" | "confusion" | "causal_gap" | "question_issue" | "skip" | null = null;
+      if (sessionItem.data?.recall_repair_id) {
+        const { data: repairData, error: repairError } = await this.supabase
+          .from("recall_repairs")
+          .select("reason")
+          .eq("id", sessionItem.data.recall_repair_id)
+          .maybeSingle();
+        if (repairError) throw new Error(`再送された補強理由を確認できませんでした: ${repairError.message}`);
+        const repair = z.object({
+          reason: z.enum(["knowledge_gap", "confusion", "causal_gap", "question_issue", "skip"]),
+        }).nullable().safeParse(repairData as unknown);
+        if (!repair.success) throw new Error("再送された補強理由が不正です");
+        repairReason = repair.data?.reason ?? null;
+      }
       return {
         reviewLogId: persisted.id,
         automaticJudgement: persisted.automatic_judgement,
         nextDueAt: persisted.next_due_at,
         nextState: persisted.next_state,
         scheduledDays: persisted.scheduled_days,
+        isRecallRepair: sessionItem.data?.is_recall_repair ?? false,
+        recallRepairId: sessionItem.data?.recall_repair_id ?? null,
+        repairReason,
       };
     }
     const snapshot = await this.getSession(input.sessionId);
@@ -230,7 +264,21 @@ export class SupabaseReviewRepository {
     if (error) throw new Error(`回答結果を保存できませんでした: ${error.message}`);
     const result = reviewResultSchema.safeParse(data as unknown);
     if (!result.success) throw new Error("回答保存結果の形式が不正です");
-    return { reviewLogId: result.data.reviewLogId, automaticJudgement: automatic.correct, nextDueAt: result.data.nextDueAt, nextState: result.data.nextState, scheduledDays: result.data.scheduledDays };
+    return {
+      reviewLogId: result.data.reviewLogId,
+      automaticJudgement: automatic.correct,
+      nextDueAt: result.data.nextDueAt,
+      nextState: result.data.nextState,
+      scheduledDays: result.data.scheduledDays,
+      isRecallRepair: result.data.isRecallRepair ?? false,
+      recallRepairId: result.data.recallRepairId ?? null,
+      repairReason: result.data.repairReason ?? null,
+    };
+  }
+
+  async getApprovedLearningObject(objectId: string): Promise<ApprovedLearningObject | null> {
+    const objects = await this.loadObjects([objectId]);
+    return objects[0] ?? null;
   }
 
   async updateSessionStatus(sessionId: string, status: StudySessionStatus): Promise<StudySession> {
@@ -327,7 +375,7 @@ export class SupabaseReviewRepository {
       const course = knowledgeRow ? courseById.get(knowledgeRow.course_id) : undefined;
       if (!knowledgeRow || !document || !course) return [];
       return [{
-        id: row.id, courseId: course.id, courseTitle: course.title, chapter: knowledgeRow.hierarchy_path[0] || knowledgeRow.title || "未分類", sourceDocumentId: row.source_document_id,
+        id: row.id, knowledgeItemId: row.knowledge_item_id, courseId: course.id, courseTitle: course.title, chapter: knowledgeRow.hierarchy_path[0] || knowledgeRow.title || "未分類", sourceDocumentId: row.source_document_id,
         sourceFilename: document.filename, type: row.type, prompt: row.prompt, answer: row.answer,
         causeEffectDirection: row.cause_effect_direction, cause: row.cause, effect: row.effect,
         comparisonMode: row.comparison_mode, subjectA: row.subject_a, subjectB: row.subject_b,

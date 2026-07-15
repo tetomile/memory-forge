@@ -51,6 +51,11 @@ export const productEventNames = [
   "learning_object_generation_started",
   "learning_object_generation_completed",
   "learning_object_generation_failed",
+  "recall_repair_reason_selected",
+  "recall_repair_started",
+  "recall_repair_completed",
+  "recall_repair_unavailable",
+  "recall_repair_question_issue",
 ] as const;
 
 export const productEventNameSchema = z.enum(productEventNames);
@@ -130,6 +135,7 @@ export const productEventPropertyKeys = [
   "original_question_type",
   "used_taxonomy",
   "used_fallback",
+  "repair_scope",
 ] as const;
 export type ProductEventPropertyKey = (typeof productEventPropertyKeys)[number];
 export type ProductEventProperties = Record<string, z.infer<typeof primitivePropertySchema>>;
@@ -186,6 +192,11 @@ const propertyAllowlistByEvent: Record<ProductEventName, ReadonlySet<string>> = 
   learning_object_generation_started: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback"]),
   learning_object_generation_completed: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback", "generation_count"]),
   learning_object_generation_failed: new Set(["router_version", "selected_question_type", "reason_code", "used_taxonomy", "used_fallback", "error_category"]),
+  recall_repair_reason_selected: new Set(["reason_code", "original_question_type"]),
+  recall_repair_started: new Set(["reason_code", "question_type", "repair_scope"]),
+  recall_repair_completed: new Set(["reason_code", "question_type"]),
+  recall_repair_unavailable: new Set(["reason_code"]),
+  recall_repair_question_issue: new Set(["reason_code", "original_question_type"]),
 };
 
 const forbiddenKeyPattern = /(email|e-mail|name|pdf|file|path|url|excerpt|content|prompt|answer|comment|goal|token|secret|key|ip|agent|device_id|cookie|fingerprint|text|body)/i;

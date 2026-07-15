@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Lightbulb, Pause, Play, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { z } from "zod";
 import {
   groundingQualityFlagLabel,
@@ -19,6 +20,11 @@ import {
   comparisonModeSchema,
   comparisonSimilaritySchema,
 } from "@/features/compare-contrast/schema";
+import {
+  recallRepairReasonLabels,
+  recallRepairReasons,
+  type RecallRepairReason,
+} from "@/features/recall-repair/router";
 
 const objectSchema = z.object({
   id: z.uuid(),
@@ -86,11 +92,37 @@ const snapshotSchema = z.object({
   session: sessionSchema,
   items: z.array(itemSchema),
 });
+const repairObjectSchema = objectSchema.extend({
+  taxonomy: z.array(z.object({ dimension: z.string(), label: z.string() })),
+});
+const repairSelectionSchema = z.object({
+  repairId: z.uuid(),
+  outcome: z.enum(["started", "completed", "unavailable", "question_issue", "skipped"]),
+  reason: z.enum(recallRepairReasons),
+  originatingLearningObjectId: z.uuid(),
+  studySessionId: z.uuid(),
+  learningObjectId: z.uuid().nullable(),
+  sessionItemId: z.uuid().nullable(),
+  repairScope: z.enum(["same_knowledge_item", "taxonomy"]).nullable(),
+  repair: z.object({ object: repairObjectSchema, taxonomy: z.array(z.object({ dimension: z.string(), label: z.string() })) }).optional(),
+});
+const reviewResponseSchema = z.object({
+  reviewLogId: z.uuid(),
+  nextDueAt: z.string(),
+  isRecallRepair: z.boolean().optional(),
+});
 const dashboardSchema = z.object({
   courses: z.array(z.object({ id: z.uuid(), title: z.string() })),
 });
 
 type Snapshot = z.infer<typeof snapshotSchema>;
+type StudyObject = z.infer<typeof objectSchema>;
+type RepairFlow =
+  | { step: "reason"; original: StudyObject; reviewLogId: string }
+  | { step: "question"; original: StudyObject; reviewLogId: string; selection: z.infer<typeof repairSelectionSchema> & { repair: { object: z.infer<typeof repairObjectSchema>; taxonomy: Array<{ dimension: string; label: string }> } } }
+  | { step: "unavailable"; original: StudyObject }
+  | { step: "question_issue"; original: StudyObject; reviewLogId: string }
+  | { step: "retry"; original: StudyObject };
 
 export function StudyWorkspace() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -109,6 +141,7 @@ export function StudyWorkspace() {
   const [questionStartedAt, setQuestionStartedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [repair, setRepair] = useState<RepairFlow | null>(null);
 
   const current =
     snapshot?.items.find((item) => item.completedAt === null) ?? null;
@@ -250,13 +283,20 @@ export function StudyWorkspace() {
       }),
     });
     const body: unknown = await response.json().catch(() => null);
-    if (
-      !response.ok ||
-      !z.object({ nextDueAt: z.string() }).safeParse(body).success
-    ) {
+    const result = reviewResponseSchema.safeParse(body);
+    if (!response.ok || !result.success) {
       setError("回答を保存できませんでした");
       return;
     }
+    if ((rating === "again" || rating === "hard") && !result.data.isRecallRepair) {
+      setRepair({ step: "reason", original: current.object, reviewLogId: result.data.reviewLogId });
+      return;
+    }
+    await resumeNormalSession();
+  }
+
+  async function resumeNormalSession() {
+    if (!snapshot) return;
     const refreshed = await fetch(`/api/study/sessions/${snapshot.session.id}`);
     const refreshedBody: unknown = await refreshed.json().catch(() => null);
     const parsed = snapshotSchema.safeParse(refreshedBody);
@@ -290,6 +330,70 @@ export function StudyWorkspace() {
     setSnapshot(parsed.data);
   }
 
+  async function chooseRepairReason(reason: RecallRepairReason) {
+    if (!repair || repair.step !== "reason") return;
+    setError(null);
+    const response = await fetch("/api/study/recall-repairs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ reviewLogId: repair.reviewLogId, reason }),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    const selection = repairSelectionSchema.safeParse(body);
+    if (!response.ok || !selection.success) {
+      setError("誤答補強を開始できませんでした");
+      return;
+    }
+    if (selection.data.outcome === "started" && selection.data.repair && selection.data.sessionItemId) {
+      resetQuestion();
+      setRepair({ step: "question", original: repair.original, reviewLogId: repair.reviewLogId, selection: selection.data as Extract<RepairFlow, { step: "question" }>["selection"] });
+      return;
+    }
+    if (selection.data.outcome === "unavailable") {
+      setRepair({ step: "unavailable", original: repair.original });
+      return;
+    }
+    if (selection.data.outcome === "question_issue") {
+      setRepair({ step: "question_issue", original: repair.original, reviewLogId: repair.reviewLogId });
+      return;
+    }
+    setRepair(null);
+    await resumeNormalSession();
+  }
+
+  async function submitRepair(rating: "again" | "hard" | "good" | "easy") {
+    if (!snapshot || !repair || repair.step !== "question") return;
+    const target = repair.selection.repair.object;
+    const sessionItemId = repair.selection.sessionItemId;
+    if (!sessionItemId) return;
+    setError(null);
+    const response = await fetch("/api/study/reviews", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sessionId: snapshot.session.id,
+        sessionItemId,
+        learningObjectId: target.id,
+        rating,
+        userAnswer: answer,
+        userCorrectedJudgement: corrected,
+        responseTimeMs: Math.max(0, now - questionStartedAt),
+        confidenceLevel: null,
+        hintUsed,
+        idempotencyKey,
+      }),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    const result = reviewResponseSchema.safeParse(body);
+    if (!response.ok || !result.success || !result.data.isRecallRepair) {
+      setError("補強問題の回答を保存できませんでした");
+      return;
+    }
+    resetQuestion();
+    setRepair(null);
+    await resumeNormalSession();
+  }
+
   function resetQuestion() {
     setAnswer("");
     setRevealed(false);
@@ -299,10 +403,9 @@ export function StudyWorkspace() {
     setQuestionStartedAt(now);
   }
 
-  async function openSource() {
-    if (!current) return;
+  async function openSource(objectId: string) {
     const response = await fetch(
-      `/api/learning-objects/source?objectId=${encodeURIComponent(current.object.id)}`,
+      `/api/learning-objects/source?objectId=${encodeURIComponent(objectId)}`,
     );
     const body: unknown = await response.json().catch(() => null);
     const parsed = z.object({ url: z.url() }).safeParse(body);
@@ -387,6 +490,24 @@ export function StudyWorkspace() {
         {error && <p className="text-sm text-red-700">{error}</p>}
       </section>
     );
+
+  if (repair) {
+    return <RecallRepairPanel
+      flow={repair}
+      error={error}
+      answer={answer}
+      revealed={revealed}
+      corrected={corrected}
+      onAnswerChange={setAnswer}
+      onReveal={() => setRevealed(true)}
+      onCorrected={setCorrected}
+      onChooseReason={chooseRepairReason}
+      onSubmitRepair={submitRepair}
+      onRetry={() => setRepair((currentRepair) => currentRepair && currentRepair.step === "unavailable" ? { step: "retry", original: currentRepair.original } : currentRepair)}
+      onResume={() => { setRepair(null); void resumeNormalSession(); }}
+      onOpenSource={openSource}
+    />;
+  }
 
   if (
     !current ||
@@ -583,7 +704,7 @@ export function StudyWorkspace() {
                 )}
                 <button
                   className="button-secondary mt-3"
-                  onClick={() => void openSource()}
+                  onClick={() => void openSource(current.object.id)}
                 >
                   <ExternalLink size={15} /> PDF該当ページを開く
                 </button>
@@ -759,4 +880,92 @@ function ComparisonReveal({ object }: { object: z.infer<typeof objectSchema> }) 
       ))}
     </div>
   );
+}
+
+function RecallRepairPanel({
+  flow,
+  error,
+  answer,
+  revealed,
+  corrected,
+  onAnswerChange,
+  onReveal,
+  onCorrected,
+  onChooseReason,
+  onSubmitRepair,
+  onRetry,
+  onResume,
+  onOpenSource,
+}: {
+  flow: RepairFlow;
+  error: string | null;
+  answer: string;
+  revealed: boolean;
+  corrected: boolean | null;
+  onAnswerChange: (value: string) => void;
+  onReveal: () => void;
+  onCorrected: (value: boolean) => void;
+  onChooseReason: (reason: RecallRepairReason) => Promise<void>;
+  onSubmitRepair: (rating: "again" | "hard" | "good" | "easy") => Promise<void>;
+  onRetry: () => void;
+  onResume: () => void;
+  onOpenSource: (objectId: string) => Promise<void>;
+}) {
+  const errorNotice = error ? (
+    <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+      {error}
+    </p>
+  ) : null;
+  if (flow.step === "reason") {
+    return <section className="panel mx-auto max-w-2xl p-5 sm:p-6" aria-labelledby="recall-repair-reason-title">
+      <p className="eyebrow">Recall repair</p>
+      <h2 className="mt-2 text-xl font-semibold" id="recall-repair-reason-title">どこでつまずきましたか？</h2>
+      <p className="mt-2 text-sm text-[var(--muted)]">原因に合う既存の根拠付き問題を、最大1問だけ選びます。</p>
+      {errorNotice}
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        {recallRepairReasons.map((reason) => <button className="button-secondary min-h-11 justify-start text-left" key={reason} type="button" onClick={() => void onChooseReason(reason)}>{recallRepairReasonLabels[reason]}</button>)}
+      </div>
+    </section>;
+  }
+
+  if (flow.step === "question_issue") {
+    return <section className="panel mx-auto max-w-2xl space-y-4 p-5 sm:p-6" aria-labelledby="recall-repair-issue-title">
+      <p className="eyebrow">Recall repair</p>
+      <h2 className="text-xl font-semibold" id="recall-repair-issue-title">問題の品質を確認します</h2>
+      <p className="text-sm text-[var(--muted)]">補強問題は追加せず、編集または品質フィードバックへ進めます。</p>
+      {errorNotice}
+      <div className="flex flex-wrap gap-2"><Link className="button-primary" href={`/questions/${flow.original.id}`}>問題を編集する</Link><button className="button-secondary" type="button" onClick={onResume}>通常の学習へ戻る</button></div>
+      <LearningObjectFeedback objectId={flow.original.id} sourceContext="answer_reveal" reviewLogId={flow.reviewLogId} compact />
+    </section>;
+  }
+
+  if (flow.step === "unavailable" || flow.step === "retry") {
+    const retrying = flow.step === "retry";
+    const object = flow.original;
+    return <section className="panel mx-auto max-w-2xl space-y-4 p-5 sm:p-6" aria-labelledby="recall-repair-fallback-title">
+      <p className="eyebrow">Recall repair</p>
+      <h2 className="text-xl font-semibold" id="recall-repair-fallback-title">{retrying ? "元問題をもう一度Retry" : "追加の補強問題はありません"}</h2>
+      <p className="text-sm text-[var(--muted)]">{retrying ? "根拠を確認して、答えを頭の中で再度想起してください。このRetryはFSRSを二重更新しません。" : "新しい問題は生成せず、元資料の根拠を確認してから元問題をRetryできます。"}</p>
+      {errorNotice}
+      <div className="rounded-xl bg-[var(--paper-deep)] p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-xs font-semibold">{questionTypeLabel(object.type)}</span><p className="mt-4 font-semibold leading-7">{renderPrompt(object.prompt)}</p></div>
+      <SourceEvidence object={object} onOpenSource={onOpenSource} />
+      <div className="flex flex-wrap gap-2">{!retrying && <button className="button-primary" type="button" onClick={onRetry}>元問題をRetryする</button>}<button className="button-secondary" type="button" onClick={onResume}>通常の学習へ戻る</button></div>
+    </section>;
+  }
+
+  const repair = flow.selection.repair;
+  const object = repair.object;
+  return <section className="mx-auto max-w-3xl space-y-4" aria-labelledby="recall-repair-question-title">
+    <div className="panel p-5 sm:p-6"><p className="eyebrow">Recall repair</p><h2 className="mt-2 text-xl font-semibold" id="recall-repair-question-title">誤答を補強する1問</h2><p className="mt-1 text-sm text-[var(--muted)]">元問題との関連: {flow.selection.repairScope === "taxonomy" ? "同じ医学taxonomy" : "同じKnowledge Item"}。この補強は元問題の評価を変更しません。</p></div>
+    <article className="panel p-5 sm:p-6">
+      {errorNotice}
+      <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold">{questionTypeLabel(object.type)}</span>{repair.taxonomy.length > 0 && <span className="text-xs text-[var(--muted)]">医学分類: {repair.taxonomy.map((item) => item.label).join(" / ")}</span>}</div>
+      <h3 className="mt-5 text-lg font-semibold leading-8">{renderPrompt(object.prompt)}</h3>
+      {!revealed ? <><label className="mt-5 block text-sm font-semibold">あなたの回答<textarea className="input-field mt-2 min-h-24 w-full" value={answer} onChange={(event) => onAnswerChange(event.target.value)} /></label><button className="button-primary mt-4" type="button" onClick={onReveal}>回答を確認</button></> : <div className="mt-5 space-y-4 border-t border-[var(--line)] pt-5"><div className="rounded-xl bg-[var(--paper-deep)] p-4"><p className="text-xs font-semibold text-[var(--muted)]">正解</p><p className="mt-1 font-semibold">{object.answer}</p><p className="mt-3 text-xs text-[var(--muted)]">あなたの回答</p><p>{answer || "（未回答）"}</p><div className="mt-3 flex flex-wrap gap-2"><button className="button-secondary" type="button" onClick={() => onCorrected(true)}>正しいと修正</button><button className="button-secondary" type="button" onClick={() => onCorrected(false)}>誤りと修正</button></div>{corrected !== null && <p className="mt-2 text-xs text-[var(--muted)]">最終評価を選択します。</p>}</div><p className="text-sm leading-6 text-[var(--muted)]">{object.explanation}</p><SourceEvidence object={object} onOpenSource={onOpenSource} /><div className="grid gap-2 sm:grid-cols-4"><p className="sm:col-span-4 text-xs text-[var(--muted)]">補強問題の評価（補強はここで終了します）</p>{(["again", "hard", "good", "easy"] as const).map((rating) => <button className={rating === "again" ? "button-secondary" : "button-primary"} key={rating} type="button" onClick={() => void onSubmitRepair(rating)}>{rating === "again" ? "Again" : rating === "hard" ? "Hard" : rating === "good" ? "Good" : "Easy"}</button>)}</div></div>}
+    </article>
+  </section>;
+}
+
+function SourceEvidence({ object, onOpenSource }: { object: Pick<StudyObject, "id" | "sourceFilename" | "sourcePageStart" | "sourcePageEnd" | "sourceExcerpt" | "groundingStatus" | "groundingFlags" | "groundingCheckedAt">; onOpenSource: (objectId: string) => Promise<void> }) {
+  return <div className="rounded-xl border border-[var(--line)] p-4 text-sm"><p className="font-semibold">元資料: {object.sourceFilename} · p.{object.sourcePageStart}{object.sourcePageEnd !== object.sourcePageStart ? `–${object.sourcePageEnd}` : ""}</p><p className="mt-2 text-[var(--muted)]">{object.sourceExcerpt}</p><p className="mt-3 text-xs font-semibold text-emerald-800">根拠検証: {groundingStatusLabel(object.groundingStatus)}</p><button className="button-secondary mt-3" type="button" onClick={() => void onOpenSource(object.id)}><ExternalLink size={15} />PDF該当ページを開く</button></div>;
 }

@@ -18,13 +18,13 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   globalSetup: "./tests/e2e/global-setup.ts",
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: "http://localhost:3100",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: {
     command: "npm run dev -- --port 3100",
-    url: "http://127.0.0.1:3100",
+    url: "http://localhost:3100",
     timeout: 120_000,
     reuseExistingServer: false,
     env: {

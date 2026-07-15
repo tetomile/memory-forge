@@ -27,7 +27,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
   async function createUser(label: string): Promise<z.infer<typeof userSchema>> {
     const password = `Beta-${randomUUID()}-aA1!`;
-    const email = `beta-e2e-${label}-${randomUUID()}@example.test`;
+    const email = `e2e-${label}-${randomUUID().slice(0, 8)}@example.test`;
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
