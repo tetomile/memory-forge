@@ -27,6 +27,18 @@ describe("medical taxonomy integration contracts", () => {
     expect(generic.items[0]?.learningObjectId).toBe(id("1"));
     expect(candidates.every((value) => value.state === null)).toBe(true);
   });
+
+  it("persists deterministic automatic labels through an owner-scoped RPC without free-form terms", () => {
+    const automaticMigration = readFileSync(new URL("../../supabase/migrations/20260715110000_phase6_automatic_medical_taxonomy.sql", import.meta.url), "utf8");
+    expect(automaticMigration).toContain("create or replace function public.persist_own_automatic_medical_taxonomy");
+    expect(automaticMigration).toContain("v_user_id uuid := auth.uid()");
+    expect(automaticMigration).toContain("c.learning_mode = 'medicine'");
+    expect(automaticMigration).toContain("assignment_source = 'user'");
+    expect(automaticMigration).toContain("rule:medical-auto-v1");
+    expect(automaticMigration).toContain("Active taxonomy term not found");
+    expect(automaticMigration).toContain("grant execute on function public.persist_own_automatic_medical_taxonomy(uuid, jsonb, boolean) to authenticated");
+    expect(automaticMigration).not.toMatch(/grant execute[^;]+persist_own_automatic_medical_taxonomy[^;]+to anon/);
+  });
 });
 
 function candidate(value: string, code: string): PrescriptionCandidate { return { learningObjectId: id(value), knowledgeItemId: id(`9${value}`), type: "atomic_qa", importance: "standard", category: "other", chapter: "医学", groundingStatus: "grounded", isPrerequisite: false, state: null, history: { againCount: 0, hardCount: 0, hintCount: 0 }, medicalTaxonomy: [{ taxonomyVersion: "medical-v1", dimension: "knowledge_kind", code, assignmentSource: "user", reviewStatus: "confirmed" }] }; }

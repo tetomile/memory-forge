@@ -13,6 +13,7 @@ import type {
   KnowledgeJobSnapshot,
   PersistableKnowledgeItem,
 } from "@/features/knowledge/types";
+import type { AutomaticMedicalTaxonomyLabeling } from "@/features/medical-taxonomy/automatic-label";
 
 const DOCUMENT_ID = "11111111-1111-4111-8111-111111111111";
 const COURSE_ID = "22222222-2222-4222-8222-222222222222";
@@ -33,9 +34,12 @@ class MemoryKnowledgeRepository implements KnowledgeProcessingRepository {
   batches: KnowledgeBatchSnapshot[] = [];
   items: PersistableKnowledgeItem[] = [];
   links: KnowledgeCandidateLink[] = [];
+  automaticTaxonomy: { knowledgeItemId: string; labeling: AutomaticMedicalTaxonomyLabeling }[] = [];
+  learningMode: "general" | "medicine" = "general";
+  subject = "Psychology";
 
   async getDocument() {
-    return { id: DOCUMENT_ID, courseId: COURSE_ID, courseTitle: "Learning", subject: "Psychology", filename: "memory.pdf", extractionStatus: "completed", ocrStatus: "not_required" };
+    return { id: DOCUMENT_ID, courseId: COURSE_ID, courseTitle: "Learning", subject: this.subject, learningMode: this.learningMode, filename: "memory.pdf", extractionStatus: "completed", ocrStatus: "not_required" };
   }
   async getDocumentChunks() {
     return [
@@ -55,6 +59,7 @@ class MemoryKnowledgeRepository implements KnowledgeProcessingRepository {
   async completeBatch(id: string) { this.batches = this.batches.map((batch) => batch.id === id ? { ...batch, status: "completed", errorMessage: null } : batch); }
   async failBatch(id: string, message: string) { this.batches = this.batches.map((batch) => batch.id === id ? { ...batch, status: "failed", errorMessage: message } : batch); }
   async replaceBatchItems(batchId: string, items: readonly PersistableKnowledgeItem[]) { this.items = [...this.items.filter((item) => item.generationBatchId !== batchId), ...items]; }
+  async persistAutomaticMedicalTaxonomy(input: readonly { knowledgeItemId: string; labeling: AutomaticMedicalTaxonomyLabeling }[]) { this.automaticTaxonomy = [...this.automaticTaxonomy, ...input]; }
   async listCourseItems(): Promise<ComparableKnowledgeItem[]> { return this.items.map((item) => ({ id: item.id, courseId: item.courseId, parentId: item.parentId, hierarchyLevel: item.hierarchyLevel, hierarchyPath: item.hierarchyPath, title: item.title, normalizedTitle: item.normalizedTitle, description: item.description, sourceDocumentId: item.sourceDocumentId, sourceExcerpt: item.sourceExcerpt, status: item.status, userConfirmed: false, userEdited: false })); }
   async upsertCandidateLinks(links: readonly KnowledgeCandidateLink[]) { this.links = [...links]; }
   async markItemsNeedsReview() {}
@@ -121,5 +126,49 @@ describe("Phase 3 Knowledge Item pipeline", () => {
     expect(repository.items).toHaveLength(2);
     expect(repository.items.map((item) => item.sourcePageStart)).toEqual([1, 2]);
     expect(repository.items.map((item) => item.sourceChunkIds[0])).toEqual([CHUNK_1, CHUNK_2]);
+    expect(repository.automaticTaxonomy).toEqual([]);
+  });
+
+  it("persists item-level automatic labels only for medical generation", async () => {
+    const repository = new MemoryKnowledgeRepository();
+    repository.learningMode = "medicine";
+    repository.subject = "";
+    const provider: Pick<LearningContentProvider, "extractKnowledgeItems"> = {
+      extractKnowledgeItems: async ({ batch }) => {
+        const segment = batch.segments[0]!;
+        const excerpt = segment.content.slice(0, 32).trim();
+        return { items: [{
+          localId: `heart_${batch.batchIndex}`,
+          parentLocalId: null,
+          hierarchyLevel: "concept",
+          hierarchyPath: ["循環"],
+          title: "心拍出量",
+          description: "心拍出量の生理学的関係",
+          category: "mechanism",
+          importance: "important",
+          estimatedDifficulty: 0.5,
+          aiConfidence: 0.9,
+          sourcePageStart: batch.pageStart,
+          sourcePageEnd: batch.pageEnd,
+          sourceExcerpt: excerpt,
+          sourceChunkIds: [segment.chunkId],
+          prerequisiteLocalIds: [],
+          relatedLocalIds: [],
+        }] };
+      },
+    };
+    const run = () => processKnowledgeDocument({
+      documentId: DOCUMENT_ID,
+      repository,
+      provider,
+      detector: { detect: () => [] },
+    });
+
+    await run();
+    await run();
+    await run();
+
+    expect(repository.automaticTaxonomy).toHaveLength(2);
+    expect(repository.automaticTaxonomy.every((entry) => entry.labeling.assignments.some((assignment) => assignment.dimension === "organ_system" && assignment.code === "cardiovascular"))).toBe(true);
   });
 });

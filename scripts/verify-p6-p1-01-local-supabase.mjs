@@ -13,8 +13,9 @@ const other = await testUser("other");
 const fixture = await createFixture(owner);
 await verifyRegistry(owner);
 await verifyBackfillAndAssignments(owner, other, admin, fixture);
+await verifyAutomaticLabels(owner, other);
 await verifyEvents(owner, other, fixture);
-console.log("P6-P1-01 local Supabase verification passed: 63 active terms, idempotent medical-only backfill, Sample Course classifications, primary rules, inactive-term rejection, RLS/RPC isolation, summary, and Product Event failure isolation.");
+console.log("P6-P1-01 local Supabase verification passed: 63 active terms, idempotent medical-only backfill, deterministic automatic item labels, user-label protection, Sample Course classifications, primary rules, inactive-term rejection, RLS/RPC isolation, summary, and Product Event failure isolation.");
 
 function localStatus() {
   const cli = new URL("../node_modules/supabase/dist/supabase.js", import.meta.url);
@@ -100,6 +101,47 @@ async function verifyEvents(owner, other, fixture) {
   assert(Boolean(foreign.error), "other users must not record taxonomy events against owner entities");
   const after = await requireData(owner.client.from("knowledge_item_taxonomy_assignments").select("id").eq("knowledge_item_id", fixture.medicalKnowledgeIds[0]), "event isolation after");
   assert(after.length === before.length, "event failures must not alter taxonomy domain data");
+}
+
+async function verifyAutomaticLabels(owner, other) {
+  const course = await requireData(owner.client.from("courses").insert({ user_id: owner.id, title: "Automatic taxonomy verification", subject: "腎臓", learning_mode: "medicine", status: "active" }).select("id").single(), "automatic taxonomy course");
+  const source = await createSource(owner, course.id, "automatic");
+  const item = await requireData(owner.client.from("knowledge_items").insert({
+    ...knowledgeRow(course.id, source, "mechanism", "automatic-heart"),
+    title: "心不全での腎血流とACE阻害薬",
+    description: "心不全では腎血流が低下する。",
+    source_excerpt: "心不全では腎血流が低下する。ACE阻害薬は後負荷を下げる。",
+    status: "draft",
+  }).select("id, status").single(), "automatic taxonomy Knowledge Item");
+  const assignmentInput = [
+    { dimension: "organ_system", code: "cardiovascular", assignmentRole: "primary", confidence: 0.95 },
+    { dimension: "organ_system", code: "renal_urinary", assignmentRole: "secondary", confidence: 0.87 },
+    { dimension: "discipline", code: "pharmacology", assignmentRole: "primary", confidence: 0.95 },
+  ];
+  const first = await requireData(owner.client.rpc("persist_own_automatic_medical_taxonomy", { p_knowledge_item_id: item.id, p_assignments: assignmentInput, p_mark_needs_review: false }), "automatic taxonomy save");
+  const retry = await requireData(owner.client.rpc("persist_own_automatic_medical_taxonomy", { p_knowledge_item_id: item.id, p_assignments: assignmentInput, p_mark_needs_review: false }), "automatic taxonomy retry");
+  assert(first.insertedCount === 3 && retry.insertedCount === 0, "automatic labels must be idempotent");
+  const labels = await requireData(owner.client.from("knowledge_item_taxonomy_assignments").select("assignment_source, review_status, confidence, dimension, assignment_role, term:medical_taxonomy_terms!knowledge_item_taxonomy_assignments_taxonomy_term_id_fkey(code)").eq("knowledge_item_id", item.id), "automatic taxonomy labels");
+  assert(labels.length === 3 && labels.every((row) => row.assignment_source === "generation" && row.review_status === "suggested"), "automatic labels must retain generated suggested provenance");
+  assert(labels.some((row) => row.dimension === "organ_system" && row.assignment_role === "primary" && row.term.code === "cardiovascular"), "cardiovascular must be the primary item label");
+  assert(labels.some((row) => row.dimension === "organ_system" && row.assignment_role === "secondary" && row.term.code === "renal_urinary"), "cross-system renal label must remain secondary");
+
+  const terms = await requireData(owner.client.from("medical_taxonomy_terms").select("id, dimension, code").eq("taxonomy_version", "medical-v1"), "automatic taxonomy term lookup");
+  const renal = terms.find((term) => term.dimension === "organ_system" && term.code === "renal_urinary");
+  if (!renal) throw new Error("Missing renal taxonomy term");
+  await requireData(owner.client.rpc("upsert_own_medical_taxonomy_assignment", { p_knowledge_item_id: item.id, p_taxonomy_term_id: renal.id, p_assignment_role: "primary", p_replace_primary: true }), "manual automatic-label replacement");
+  await requireData(owner.client.rpc("persist_own_automatic_medical_taxonomy", { p_knowledge_item_id: item.id, p_assignments: assignmentInput, p_mark_needs_review: false }), "automatic retry after manual replacement");
+  const primaryAfterManual = await requireData(owner.client.from("knowledge_item_taxonomy_assignments").select("assignment_source, assignment_role, term:medical_taxonomy_terms!knowledge_item_taxonomy_assignments_taxonomy_term_id_fkey(code)").eq("knowledge_item_id", item.id).eq("dimension", "organ_system").eq("assignment_role", "primary").single(), "manual automatic-label primary");
+  assert(primaryAfterManual.assignment_source === "user" && primaryAfterManual.term.code === "renal_urinary", "manual labels must survive automatic retries");
+
+  const foreign = await other.client.rpc("persist_own_automatic_medical_taxonomy", { p_knowledge_item_id: item.id, p_assignments: assignmentInput, p_mark_needs_review: false });
+  assert(Boolean(foreign.error), "other users must not apply automatic labels to foreign Knowledge Items");
+
+  const unknown = await requireData(owner.client.from("knowledge_items").insert({ ...knowledgeRow(course.id, source, "other", "automatic-unclassified"), title: "学習計画", description: "復習時間を調整する。", source_excerpt: "毎日短時間で復習する。", status: "draft" }).select("id").single(), "unclassified Knowledge Item");
+  await requireData(owner.client.rpc("persist_own_automatic_medical_taxonomy", { p_knowledge_item_id: unknown.id, p_assignments: [], p_mark_needs_review: true }), "unclassified taxonomy review");
+  const unclassified = await requireData(owner.client.from("knowledge_items").select("status").eq("id", unknown.id).single(), "unclassified status");
+  const unclassifiedLabels = await requireData(owner.client.from("knowledge_item_taxonomy_assignments").select("id").eq("knowledge_item_id", unknown.id), "unclassified labels");
+  assert(unclassified.status === "needs_review" && unclassifiedLabels.length === 0, "unsupported content must remain unclassified and need review");
 }
 
 async function createFixture(owner) {

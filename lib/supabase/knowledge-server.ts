@@ -9,6 +9,10 @@ import {
   knowledgeHierarchyLevelSchema,
   knowledgeStatusSchema,
 } from "@/features/knowledge/schema";
+import { learningModeSchema } from "@/features/course-profile/schema";
+import {
+  type AutomaticMedicalTaxonomyLabeling,
+} from "@/features/medical-taxonomy/automatic-label";
 import type {
   ComparableKnowledgeItem,
   KnowledgeBatchSnapshot,
@@ -28,6 +32,7 @@ const documentRowSchema = z.object({
     id: z.uuid(),
     title: z.string(),
     subject: z.string(),
+    learning_mode: learningModeSchema,
   }),
 });
 
@@ -83,7 +88,7 @@ export class SupabaseKnowledgeRepository implements KnowledgeProcessingRepositor
   async getDocument(documentId: string): Promise<KnowledgeDocumentContext | null> {
     const { data, error } = await this.supabase
       .from("documents")
-      .select("id, filename, extraction_status, ocr_status, courses!inner(id, title, subject)")
+      .select("id, filename, extraction_status, ocr_status, courses!inner(id, title, subject, learning_mode)")
       .eq("id", documentId)
       .maybeSingle();
     if (error) throw new Error(`PDF情報を取得できませんでした: ${error.message}`);
@@ -95,6 +100,7 @@ export class SupabaseKnowledgeRepository implements KnowledgeProcessingRepositor
       courseId: parsed.data.courses.id,
       courseTitle: parsed.data.courses.title,
       subject: parsed.data.courses.subject,
+      learningMode: parsed.data.courses.learning_mode,
       filename: parsed.data.filename,
       extractionStatus: parsed.data.extraction_status,
       ocrStatus: parsed.data.ocr_status,
@@ -314,6 +320,25 @@ export class SupabaseKnowledgeRepository implements KnowledgeProcessingRepositor
     if (relations.length > 0) {
       const { error } = await this.supabase.from("knowledge_item_relations").insert(relations);
       if (error) throw new Error(`Knowledge Itemの関連関係を保存できませんでした: ${error.message}`);
+    }
+  }
+
+  async persistAutomaticMedicalTaxonomy(input: readonly {
+    knowledgeItemId: string;
+    labeling: AutomaticMedicalTaxonomyLabeling;
+  }[]): Promise<void> {
+    for (const entry of input) {
+      const { error } = await this.supabase.rpc("persist_own_automatic_medical_taxonomy", {
+        p_knowledge_item_id: entry.knowledgeItemId,
+        p_assignments: entry.labeling.assignments.map((assignment) => ({
+          dimension: assignment.dimension,
+          code: assignment.code,
+          assignmentRole: assignment.assignmentRole,
+          confidence: assignment.confidence,
+        })),
+        p_mark_needs_review: entry.labeling.needsReview,
+      });
+      if (error) throw new Error(`自動医学分類を保存できませんでした: ${error.message}`);
     }
   }
 

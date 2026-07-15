@@ -2,12 +2,17 @@ import type {
   KnowledgeExtractionInput,
   LearningContentProvider,
 } from "@/features/ai/provider";
+import type { LearningMode } from "@/features/course-profile/schema";
 import { buildKnowledgeBatches } from "@/features/knowledge/batching";
 import {
   LexicalKnowledgeCandidateDetector,
   normalizeKnowledgeTitle,
   type KnowledgeCandidateDetector,
 } from "@/features/knowledge/detection";
+import {
+  classifyMedicalKnowledgeItem,
+  type AutomaticMedicalTaxonomyLabeling,
+} from "@/features/medical-taxonomy/automatic-label";
 import {
   LOW_CONFIDENCE_THRESHOLD,
   parseAndGroundKnowledgeOutput,
@@ -32,6 +37,7 @@ export type KnowledgeDocumentContext = {
   courseId: string;
   courseTitle: string;
   subject: string;
+  learningMode: LearningMode;
   filename: string;
   extractionStatus: string;
   ocrStatus: string;
@@ -67,6 +73,10 @@ export interface KnowledgeProcessingRepository {
   completeBatch(batchId: string): Promise<void>;
   failBatch(batchId: string, message: string): Promise<void>;
   replaceBatchItems(batchId: string, items: readonly PersistableKnowledgeItem[]): Promise<void>;
+  persistAutomaticMedicalTaxonomy(input: readonly {
+    knowledgeItemId: string;
+    labeling: AutomaticMedicalTaxonomyLabeling;
+  }[]): Promise<void>;
   listCourseItems(courseId: string): Promise<ComparableKnowledgeItem[]>;
   upsertCandidateLinks(links: readonly KnowledgeCandidateLink[]): Promise<void>;
   markItemsNeedsReview(itemIds: readonly string[]): Promise<void>;
@@ -248,6 +258,17 @@ async function processSingleBatch(input: {
       makeId: input.makeId,
     });
     await input.repository.replaceBatchItems(input.savedBatch.id, items);
+    if (input.document.learningMode === "medicine") {
+      await input.repository.persistAutomaticMedicalTaxonomy(items.map((item) => ({
+        knowledgeItemId: item.id,
+        labeling: classifyMedicalKnowledgeItem({
+          title: item.title,
+          description: item.description,
+          sourceExcerpt: item.sourceExcerpt,
+          subjectHint: input.document.subject,
+        }),
+      })));
+    }
     await input.repository.completeBatch(input.savedBatch.id);
   } catch (error: unknown) {
     const message = userSafeKnowledgeError(error);

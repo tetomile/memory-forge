@@ -40,6 +40,7 @@ describe("migration and RPC authorization manifest", () => {
       "20260714220000_phase6_cause_effect_learning_objects.sql",
       "20260714230000_phase6_compare_contrast_learning_objects.sql",
       "20260714240000_phase6_minimal_generation_versioning.sql",
+      "20260715110000_phase6_automatic_medical_taxonomy.sql",
     ]);
   });
 
@@ -206,6 +207,20 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("Active taxonomy term not found");
     expect(phase6).toContain("grant execute on function public.backfill_own_medical_taxonomy_assignments() to authenticated");
     expect(phase6).not.toMatch(/grant execute[^;]+to anon/);
+  });
+
+  it("keeps automatic taxonomy labeling scoped to the owner, existing terms, and unedited medical Knowledge Items", () => {
+    const phase6 = migration("20260715110000_phase6_automatic_medical_taxonomy.sql");
+    expect(phase6).toContain("create or replace function public.persist_own_automatic_medical_taxonomy");
+    expect(phase6).toContain("v_user_id uuid := auth.uid()");
+    expect(phase6).toContain("public.owns_knowledge_item(p_knowledge_item_id)");
+    expect(phase6).toContain("c.learning_mode = 'medicine'");
+    expect(phase6).toContain("not ki.user_confirmed and not ki.user_edited");
+    expect(phase6).toContain("assignment_source = 'user'");
+    expect(phase6).toContain("mt.taxonomy_version = 'medical-v1'");
+    expect(phase6).toContain("Active taxonomy term not found");
+    expect(phase6).toContain("revoke all on function public.persist_own_automatic_medical_taxonomy(uuid, jsonb, boolean) from public, anon");
+    expect(phase6).not.toMatch(/grant execute[^;]+persist_own_automatic_medical_taxonomy[^;]+to anon/);
   });
 
   it("keeps P6-P1-02 route decisions owner-scoped and rejects cross-Knowledge-Item object links", () => {
