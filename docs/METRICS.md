@@ -79,7 +79,7 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 | Median response time | median submitted response time |
 | Again rate | Again ratings / review ratings |
 | Hint dependency | hinted review events / all review events |
-| 7-day retained-item rate | items correctly recalled 6–8 days after initial learning / eligible items |
+| 7-day retained-item rate | items correctly recalled 6–8 days after initial learning / eligible items. This is an aggregate long-term retention indicator, not a fixed Recall Repair requirement. |
 
 ## Cost metrics
 
@@ -93,7 +93,7 @@ Targets: closed-beta median under 12 minutes; later target under 6 minutes.
 
 ## P6-06 Product Event taxonomy (implemented)
 
-First-party observations use typed `event_name`, integer `event_version`, typed source/route keys, owner-checked entity columns, deterministic idempotency, and an event-specific properties allowlist. Current names are: `dashboard_viewed`, `dashboard_course_selected`, `quality_review_opened`, `recent_session_opened`, `course_created`, `study_profile_created`, `study_profile_updated`, `document_upload_started`, `document_upload_completed`, `document_processing_completed`, `document_processing_failed`, `document_ocr_required`, `learning_objects_generated`, `learning_object_approved`, `learning_object_edited`, `learning_object_rejected`, `grounding_recheck_requested`, `grounding_recheck_completed`, `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, `study_prescription_completed`, `study_session_started`, `study_session_resumed`, `study_session_completed`, `recall_attempt_completed`, `quality_feedback_submitted`, `quality_feedback_removed`, `activation_milestone_reached`, and `user_activated`.
+First-party observations use typed `event_name`, integer `event_version`, typed source/route keys, owner-checked entity columns, deterministic idempotency, and an event-specific properties allowlist. Current names are: `dashboard_viewed`, `dashboard_course_selected`, `quality_review_opened`, `recent_session_opened`, `course_created`, `study_profile_created`, `study_profile_updated`, `document_upload_started`, `document_upload_completed`, `document_processing_completed`, `document_processing_failed`, `document_ocr_required`, `learning_objects_generated`, `learning_object_approved`, `learning_object_edited`, `learning_object_rejected`, `grounding_recheck_requested`, `grounding_recheck_completed`, `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, `study_prescription_completed`, `study_session_started`, `study_session_resumed`, `study_session_completed`, `recall_attempt_completed`, `recall_repair_reason_selected`, `recall_repair_started`, `recall_repair_completed`, `recall_repair_unavailable`, `recall_repair_question_issue`, `quality_feedback_submitted`, `quality_feedback_removed`, `activation_milestone_reached`, and `user_activated`.
 
 Properties are shallow primitives and are rejected unless allowed for that event. Allowed classifications are counts/durations, estimated or actual minutes, completion rate, question/grounding/plan/exam/queue/feedback type, reason/error category, algorithm/profile/prompt/provider/model identifiers, and activation milestone. Raw PDF text, filenames/paths/URLs, source excerpts, prompts, answers, user answers, comments, goals, email/name, credentials, IP/user-agent/fingerprint/cookie data, and arbitrary JSON are rejected.
 
@@ -114,6 +114,24 @@ Properties are shallow primitives and are rejected unless allowed for that event
 | Profile result comparison | profile version、exam type、daily minutesを処方snapshotと安全にjoin |
 
 P6-06 connects `study_prescription_viewed`, `study_prescription_started`, `study_prescription_regenerated`, and `study_prescription_completed` as privacy-safe observations. Prescription tables remain authoritative.
+
+## Adaptive Grounded Recall Repair (implemented; no outcome claim)
+
+Recall Repair is not a dedicated test or a fixed seven-day interval. After an immediate, grounded repair question is completed, an owner-scoped selection layer may add at most one existing Learning Object to a later Daily Prescription. It never changes FSRS fields, never displaces overdue/due work, never exceeds the saved Prescription time budget, and selects at most three follow-ups on a calendar day. The timing is derived from the course exam date; with no exam date it is selected only through the ordinary FSRS/Priority path.
+
+`recall_repairs`, `study_prescription_items.recall_repair_id`, the linked review log, and existing privacy-safe events provide the following aggregate observations. None stores source text, question/answer text, excerpts, patient data, or user answers in Product Events. These observations support evaluation; they do not establish medical or educational effectiveness automatically.
+
+| Observation | Source / formula |
+|---|---|
+| Reason selection rate / skip / question-issue rate | `recall_repairs.reason` grouped against originating Again/Hard review logs |
+| Repair start and immediate completion rate | `recall_repairs.status`; immediate correctness can be computed from the linked `repair_review_log_id` judgement/rating fields |
+| No-repair rate | `recall_repairs.status = 'unavailable'` among attempted eligible reasons |
+| Follow-up inclusion and completion rate | non-null `study_prescription_items.recall_repair_id`, then its `completed_at` and linked session review log |
+| Next-day and 3–7-day re-recall rate | follow-up target date/policy joined to its persisted review log; report only cohorts actually observed |
+| Post-repair exit rate | no later session activity after a repair start, measured with an explicitly stated observation window |
+| Ordinary Again versus repair path | ordinary origin logs have no `recall_repairs` row; repair-origin and follow-up rows retain only IDs and safe policy metadata |
+
+The 3–7-day cohort is an optional, deterministic subset for long-term observation when there is room before the exam. It is not a promise that every learner receives a seven-day test.
 ## P6-05 dashboard boundary (implemented with P6-06 observations)
 
 The dashboard exposes operational summaries from existing tables only: today’s P6-04 prescription, seven-day estimated load, active-course priority, chapter learning status, quality counts, and recent session results. P6-06 adds bounded view/click observations through an authenticated Route Handler, but copies no raw learning content.

@@ -920,7 +920,7 @@ function RecallRepairPanel({
     return <section className="panel mx-auto max-w-2xl p-5 sm:p-6" aria-labelledby="recall-repair-reason-title">
       <p className="eyebrow">Recall repair</p>
       <h2 className="mt-2 text-xl font-semibold" id="recall-repair-reason-title">どこでつまずきましたか？</h2>
-      <p className="mt-2 text-sm text-[var(--muted)]">原因に合う既存の根拠付き問題を、最大1問だけ選びます。</p>
+      <p className="mt-2 text-sm text-[var(--muted)]">原因に合う既存の根拠付き問題を、最大1問だけ選びます。補強後は、試験日と学習予定に合わせて再確認します。</p>
       {errorNotice}
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
         {recallRepairReasons.map((reason) => <button className="button-secondary min-h-11 justify-start text-left" key={reason} type="button" onClick={() => void onChooseReason(reason)}>{recallRepairReasonLabels[reason]}</button>)}
@@ -956,7 +956,7 @@ function RecallRepairPanel({
   const repair = flow.selection.repair;
   const object = repair.object;
   return <section className="mx-auto max-w-3xl space-y-4" aria-labelledby="recall-repair-question-title">
-    <div className="panel p-5 sm:p-6"><p className="eyebrow">Recall repair</p><h2 className="mt-2 text-xl font-semibold" id="recall-repair-question-title">誤答を補強する1問</h2><p className="mt-1 text-sm text-[var(--muted)]">元問題との関連: {flow.selection.repairScope === "taxonomy" ? "同じ医学taxonomy" : "同じKnowledge Item"}。この補強は元問題の評価を変更しません。</p></div>
+    <div className="panel p-5 sm:p-6"><p className="eyebrow">Recall repair</p><h2 className="mt-2 text-xl font-semibold" id="recall-repair-question-title">誤答を補強する1問</h2><p className="mt-1 text-sm text-[var(--muted)]">元問題との関連: {flow.selection.repairScope === "taxonomy" ? "同じ医学taxonomy" : "同じKnowledge Item"}。この補強は元問題の評価を変更しません。補強後は、試験日と学習予定に合わせてDaily Learning Prescriptionへ自然に追加します。</p></div>
     <article className="panel p-5 sm:p-6">
       {errorNotice}
       <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold">{questionTypeLabel(object.type)}</span>{repair.taxonomy.length > 0 && <span className="text-xs text-[var(--muted)]">医学分類: {repair.taxonomy.map((item) => item.label).join(" / ")}</span>}</div>

@@ -44,6 +44,7 @@ test("local beta core flow works and owner data remains private", async ({ page,
   await expect(page.getByRole("button", { name: "良い問題" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Again" }).click();
   await expect(page.getByRole("heading", { name: "どこでつまずきましたか？" })).toBeVisible();
+  await expect(page.getByText("補強後は、試験日と学習予定に合わせて再確認します。", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "今回は回答しない" }).click();
 
   await expect.poll(() => reviewSnapshot(users.owner)).toEqual({ reviews: 1, states: 1, feedback: 1, completedSessionItems: 1 });

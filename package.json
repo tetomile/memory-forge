@@ -23,7 +23,8 @@
     "verify:p6-p1-01:local": "node scripts/verify-p6-p1-01-local-supabase.mjs",
     "verify:p6-p1-02:local": "node scripts/verify-p6-p1-02-local-supabase.mjs",
     "verify:p6-p1-03:local": "node scripts/verify-p6-p1-03-local-supabase.mjs",
-    "verify:p6-p1-04:local": "node scripts/verify-p6-p1-04-local-supabase.mjs"
+    "verify:p6-p1-04:local": "node scripts/verify-p6-p1-04-local-supabase.mjs",
+    "verify:adaptive-recall-repair:local": "node scripts/verify-grounded-recall-repair-local-supabase.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",

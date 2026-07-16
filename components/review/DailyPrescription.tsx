@@ -87,19 +87,21 @@ export function DailyPrescription() {
       {!loading && courses.length === 0 ? <p className="mt-5 text-sm text-[var(--muted)]">有効な教材を作成すると、ここに今日の学習処方を表示します。</p> : null}
       {loading ? <p className="mt-5 text-sm text-[var(--muted)]">今日の学習処方を計算しています…</p> : null}
       {prescription ? <div className="mt-6 space-y-6">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Metric label="学習時間" value={`${prescription.estimatedMinutes} / ${prescription.dailyStudyMinutes}分`} />
           <Metric label="今日の復習" value={`${prescription.dueCount}問`} />
+          <Metric label="誤答修復の確認" value={`${prescription.items.filter((item) => item.recallRepairId).length}問`} />
           <Metric label="新規導入" value={`${prescription.newCount}問`} />
           <Metric label="期限超過" value={`${prescription.overdueCount}問`} />
         </div>
         <div className="rounded-lg border border-[var(--border)] p-4 text-sm"><p className="font-semibold">{planStatusLabel[prescription.planStatus]}</p><p className="mt-1 text-[var(--muted)]">{prescription.examDate ? `試験まで${prescription.daysUntilExam ?? 0}日。` : "試験日未設定のため、通常復習を優先します。"} {prescription.deferredDueCount > 0 ? `今日処理しきれない復習は${prescription.deferredDueCount}問です。持ち越しを可視化しており、すべてを一度に終える必要はありません。` : ""}</p></div>
+        {prescription.items.some((item) => item.recallRepairId) ? <div className="rounded-lg bg-[var(--accent-soft)] p-4 text-sm"><p className="font-semibold">誤答修復の確認を今日の学習へ追加しました</p><p className="mt-1 text-[var(--muted)]">通常の期限超過復習を優先したまま、試験日と学習予定に合わせて再確認します。学習時間と問題数は増やしません。</p></div> : null}
         {prescription.overload ? <div className="rounded-lg bg-[var(--accent-soft)] p-4 text-sm"><p className="font-semibold">負荷の調整案</p><p className="mt-1 text-[var(--muted)]">{prescription.overload.message}</p><p className="mt-1 text-[var(--muted)]">目安としてあと{prescription.overload.additionalMinutesSuggested}分、または新規導入を止める選択肢があります。設定は自動では変更しません。</p></div> : null}
         <div className="grid gap-5 lg:grid-cols-2">
           <div><h3 className="font-semibold">優先テーマ</h3><div className="mt-3 flex flex-wrap gap-2">{prescription.priorityTopics.length > 0 ? prescription.priorityTopics.map((topic) => <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs" key={topic.chapter}>{topic.chapter} · {topic.itemCount}問</span>) : <span className="text-sm text-[var(--muted)]">現在選定された問題はありません。</span>}</div></div>
           <div><h3 className="font-semibold">7日間の負荷予測</h3><p className="mt-1 text-xs text-[var(--muted)]">新規問題による将来分は近似値です。</p><div className="mt-3 grid grid-cols-7 gap-1">{prescription.sevenDayForecast.map((day) => <div className="rounded bg-[var(--accent-soft)] p-1 text-center text-[10px]" key={day.date}><p>{day.date.slice(5)}</p><p className="mt-1 font-semibold">{day.expectedTotalMinutes}分</p><p>{day.dueReviewCount}復習</p></div>)}</div></div>
         </div>
-        <div><h3 className="font-semibold">選定した問題と理由</h3><ol className="mt-3 space-y-2">{prescription.items.map((item) => <li className="rounded-md border border-[var(--border)] p-3 text-sm" key={item.learningObjectId}><div className="flex flex-wrap justify-between gap-2"><span>{item.order}. {item.chapter}</span><span className="text-[var(--muted)]">約{item.estimatedSeconds}秒</span></div><p className="mt-1 text-xs text-[var(--muted)]">{item.reasonCodes.map((code) => dailyPrescriptionReasonLabel[code]).join("・")}</p></li>)}</ol></div>
+        <div><h3 className="font-semibold">選定した問題と理由</h3><ol className="mt-3 space-y-2">{prescription.items.map((item) => <li className="rounded-md border border-[var(--border)] p-3 text-sm" key={item.learningObjectId}><div className="flex flex-wrap justify-between gap-2"><span>{item.order}. {item.chapter}</span><span className="text-[var(--muted)]">約{item.estimatedSeconds}秒</span></div><p className="mt-1 text-xs text-[var(--muted)]">{item.reasonCodes.map((code) => dailyPrescriptionReasonLabel[code]).join("・")}</p>{item.recallRepairId ? <p className="mt-2 text-xs font-semibold text-[var(--foreground)]">再確認予定: {recallRepairTargetLabel(item.recallRepairTargetDate, prescription.prescriptionDate, item.recallRepairPolicy)}</p> : null}</li>)}</ol></div>
         <div className="flex flex-wrap gap-3"><button className="button-primary" type="button" disabled={!prescription.id || prescription.items.length === 0 || starting} onClick={() => void startStudy()}>{starting ? "開始しています…" : "この処方で学習を開始"}</button><button className="button-secondary" type="button" disabled={!courseId || loading} onClick={() => void loadPrescription(courseId, true)}>現在の状態で再計算</button></div>
       </div> : null}
     </section>
@@ -121,4 +123,13 @@ async function readJson(response: Response): Promise<unknown> {
 
 function messageFor(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
+}
+
+function recallRepairTargetLabel(targetDate: string | null | undefined, prescriptionDate: string, policy: string | null | undefined): string {
+  if (policy === "fsrs_due") return "FSRSの通常復習に合わせて確認";
+  if (!targetDate || targetDate === prescriptionDate) return "今日の学習";
+  const tomorrow = new Date(`${prescriptionDate}T12:00:00.000Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  if (targetDate === tomorrow.toISOString().slice(0, 10)) return "明日";
+  return `${targetDate.slice(5).replace("-", "/")}の学習`;
 }

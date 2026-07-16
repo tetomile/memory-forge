@@ -1,5 +1,6 @@
 import { zonedDateKey } from "@/features/review/queue";
 import { medicalTaxonomyPriorityWeight } from "@/features/medical-taxonomy/prescription";
+import { applyAdaptiveRecallRepairFollowUps } from "@/features/recall-repair/adaptive";
 import {
   DAILY_PRESCRIPTION_ALGORITHM_VERSION,
   type DailyPrescription,
@@ -87,8 +88,20 @@ export function createDailyPrescription(input: DailyPrescriptionInput): DailyPre
     }
   }
 
-  const items = selected.map((candidate, index) => toPrescriptionItem(candidate, index + 1));
-  const newCount = items.filter((item) => item.isNew).length;
+  const baseItems = selected.map((candidate, index) => toPrescriptionItem(candidate, index + 1));
+  const candidateItems = new Map(candidates.map((candidate) => [candidate.learningObjectId, toPrescriptionItem(candidate, 1)]));
+  const adaptive = applyAdaptiveRecallRepairFollowUps({
+    items: baseItems,
+    allCandidateItems: candidateItems,
+    candidates: input.adaptiveRecallRepairCandidates ?? [],
+    profile,
+    now: input.now,
+    prescriptionDate,
+    daysUntilExam,
+  });
+  const items = adaptive.items;
+  const newCount = items.filter((item) => item.queueType === "new_learning").length;
+  const selectedSecondsAfterRepair = items.reduce((sum, item) => sum + item.estimatedSeconds, 0);
   const dueCount = overdue.length + due.length;
   const priorityTopics = topicsFor(items);
   const sevenDayForecast = forecast(candidates, input.now, profile.timezone, fresh.length, newCount, daysUntilExam);
@@ -101,7 +114,7 @@ export function createDailyPrescription(input: DailyPrescriptionInput): DailyPre
     newCount,
     deferredDueCount,
     availableSeconds,
-    selectedSeconds,
+    selectedSeconds: selectedSecondsAfterRepair,
   });
   const dueSeconds = [...overdue, ...due].reduce((sum, candidate) => sum + candidate.estimatedSeconds, 0);
   const essentialImportantNewCount = fresh.filter((candidate) => candidate.importance === "essential" || candidate.importance === "important").length;
@@ -125,7 +138,7 @@ export function createDailyPrescription(input: DailyPrescriptionInput): DailyPre
     overdueCount: overdue.length,
     newCount,
     deferredDueCount,
-    estimatedMinutes: Math.ceil(selectedSeconds / 60),
+    estimatedMinutes: Math.ceil(selectedSecondsAfterRepair / 60),
     estimatedTotalAvailableMinutes: profile.dailyStudyMinutes,
     priorityTopics,
     sevenDayForecast,

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDailyPrescription, resolveTimezone } from "@/features/prescription/algorithm";
+import type { AdaptiveRecallRepairCandidate } from "@/features/recall-repair/adaptive";
 import {
+  adaptiveRecallRepairFollowUpPolicySchema,
   dailyPrescriptionPlanStatusSchema,
   dailyPrescriptionQueueTypeSchema,
   dailyPrescriptionReasonCodeSchema,
@@ -75,7 +77,11 @@ const storedPrescriptionItemRowSchema = z.object({
   learning_object_id: z.uuid(), queue_type: dailyPrescriptionQueueTypeSchema, queue_order: z.number().int().positive(), estimated_seconds: z.number().int().positive(),
   reason_codes: z.array(dailyPrescriptionReasonCodeSchema).min(1), due_at_snapshot: z.string().nullable(), overdue_seconds_snapshot: z.number().int().nonnegative(),
   importance_snapshot: knowledgeImportanceSchema, knowledge_item_id: z.uuid(), chapter_snapshot: z.string().max(300), is_new: z.boolean(), completed_at: z.string().nullable(),
+  recall_repair_id: z.uuid().nullable(), recall_repair_target_date: z.iso.date().nullable(), recall_repair_not_before_at: z.string().nullable(),
+  recall_repair_policy: adaptiveRecallRepairFollowUpPolicySchema.nullable(),
 });
+const completedRecallRepairRowSchema = z.object({ id: z.uuid(), repair_learning_object_id: z.uuid(), updated_at: z.string() });
+const scheduledRecallRepairRowSchema = z.object({ recall_repair_id: z.uuid() });
 
 export class SupabaseDailyPrescriptionRepository {
   constructor(private readonly supabase: SupabaseClient) {}
@@ -84,8 +90,9 @@ export class SupabaseDailyPrescriptionRepository {
     const profile = await this.loadProfile(courseId);
     const candidates = await this.loadCandidates(courseId);
     const previousDeferredObjectIds = await this.loadPreviousDeferredObjectIds(courseId);
-    const fingerprint = inputFingerprint(profile, candidates, previousDeferredObjectIds);
-    const prescription = createDailyPrescription({ now, profile, candidates, previousDeferredObjectIds });
+    const adaptiveRecallRepairCandidates = await this.loadAdaptiveRecallRepairCandidates(candidates);
+    const fingerprint = inputFingerprint(profile, candidates, previousDeferredObjectIds, adaptiveRecallRepairCandidates);
+    const prescription = createDailyPrescription({ now, profile, candidates, previousDeferredObjectIds, adaptiveRecallRepairCandidates });
     const { data, error } = await this.supabase.rpc("save_study_prescription", {
       p_course_id: courseId,
       p_prescription_date: prescription.prescriptionDate,
@@ -123,6 +130,20 @@ export class SupabaseDailyPrescriptionRepository {
     if (error) throw new Error(`今日の学習処方を保存できませんでした: ${error.message}`);
     const result = rpcSaveResultSchema.safeParse(data as unknown);
     if (!result.success) throw new Error("学習処方の保存結果が不正です");
+    const followUps = prescription.items.flatMap((item) => item.recallRepairId && item.recallRepairPolicy ? [{
+      repair_id: item.recallRepairId,
+      learning_object_id: item.learningObjectId,
+      target_date: item.recallRepairTargetDate,
+      not_before_at: item.recallRepairNotBeforeAt,
+      policy: item.recallRepairPolicy,
+    }] : []);
+    if (followUps.length > 0) {
+      const { error: attachError } = await this.supabase.rpc("attach_own_adaptive_recall_repair_follow_ups", {
+        p_prescription_id: result.data.prescriptionId,
+        p_follow_ups: followUps,
+      });
+      if (attachError) throw new Error(`誤答修復の再確認を学習処方へ追加できませんでした: ${attachError.message}`);
+    }
     const stored = await this.getById(result.data.prescriptionId);
     if (!stored) throw new Error("保存した学習処方を取得できませんでした");
     return stored;
@@ -140,7 +161,7 @@ export class SupabaseDailyPrescriptionRepository {
     if (!parent.success) throw new Error("学習処方の形式が不正です");
     const { data: itemData, error: itemError } = await this.supabase
       .from("study_prescription_items")
-      .select("learning_object_id, queue_type, queue_order, estimated_seconds, reason_codes, due_at_snapshot, overdue_seconds_snapshot, importance_snapshot, knowledge_item_id, chapter_snapshot, is_new, completed_at")
+      .select("learning_object_id, queue_type, queue_order, estimated_seconds, reason_codes, due_at_snapshot, overdue_seconds_snapshot, importance_snapshot, knowledge_item_id, chapter_snapshot, is_new, completed_at, recall_repair_id, recall_repair_target_date, recall_repair_not_before_at, recall_repair_policy")
       .eq("prescription_id", prescriptionId)
       .order("queue_order");
     if (itemError) throw new Error(`学習処方の問題を取得できませんでした: ${itemError.message}`);
@@ -179,6 +200,8 @@ export class SupabaseDailyPrescriptionRepository {
         estimatedSeconds: item.estimated_seconds, reasonCodes: item.reason_codes, dueAt: item.due_at_snapshot,
         overdueSeconds: item.overdue_seconds_snapshot, importance: item.importance_snapshot, knowledgeItemId: item.knowledge_item_id,
         chapter: item.chapter_snapshot, isNew: item.is_new, completedAt: item.completed_at,
+        recallRepairId: item.recall_repair_id, recallRepairTargetDate: item.recall_repair_target_date,
+        recallRepairNotBeforeAt: item.recall_repair_not_before_at, recallRepairPolicy: item.recall_repair_policy,
       })),
       generatedAt: parent.data.generated_at,
       algorithmVersion: parent.data.algorithm_version,
@@ -325,6 +348,32 @@ export class SupabaseDailyPrescriptionRepository {
     const parsed = z.array(z.object({ learning_object_id: z.uuid() })).safeParse(itemData as unknown);
     return parsed.success ? parsed.data.map((item) => item.learning_object_id) : [];
   }
+
+  private async loadAdaptiveRecallRepairCandidates(candidates: readonly PrescriptionCandidate[]): Promise<AdaptiveRecallRepairCandidate[]> {
+    const learningObjectIds = candidates.map((candidate) => candidate.learningObjectId);
+    if (learningObjectIds.length === 0) return [];
+    const { data: repairData, error: repairError } = await this.supabase
+      .from("recall_repairs")
+      .select("id, repair_learning_object_id, updated_at")
+      .eq("status", "completed")
+      .in("repair_learning_object_id", learningObjectIds);
+    if (repairError) throw new Error(`誤答修復の再確認候補を取得できませんでした: ${repairError.message}`);
+    const repairs = z.array(completedRecallRepairRowSchema).safeParse(repairData as unknown);
+    if (!repairs.success) throw new Error("誤答修復の再確認候補形式が不正です");
+    if (repairs.data.length === 0) return [];
+    const repairIds = repairs.data.map((repair) => repair.id);
+    const { data: scheduledData, error: scheduledError } = await this.supabase
+      .from("study_prescription_items")
+      .select("recall_repair_id")
+      .in("recall_repair_id", repairIds);
+    if (scheduledError) throw new Error(`既に予定済みの誤答修復を取得できませんでした: ${scheduledError.message}`);
+    const scheduled = z.array(scheduledRecallRepairRowSchema).safeParse(scheduledData as unknown);
+    if (!scheduled.success) throw new Error("予定済み誤答修復の形式が不正です");
+    const scheduledIds = new Set(scheduled.data.map((row) => row.recall_repair_id));
+    return repairs.data
+      .filter((repair) => !scheduledIds.has(repair.id))
+      .map((repair) => ({ recallRepairId: repair.id, learningObjectId: repair.repair_learning_object_id, completedAt: repair.updated_at }));
+  }
 }
 
 function mapState(row: z.infer<typeof stateRowSchema>): PrescriptionReviewState {
@@ -347,10 +396,17 @@ function historyByObject(rows: readonly z.infer<typeof reviewLogRowSchema>[]): M
   return histories;
 }
 
-function inputFingerprint(profile: PrescriptionProfile, candidates: readonly PrescriptionCandidate[], previousDeferredObjectIds: readonly string[]): string {
+function inputFingerprint(
+  profile: PrescriptionProfile,
+  candidates: readonly PrescriptionCandidate[],
+  previousDeferredObjectIds: readonly string[],
+  adaptiveRecallRepairCandidates: readonly AdaptiveRecallRepairCandidate[],
+): string {
   const serialized = stableStringify({
     profile,
     previousDeferredObjectIds: [...previousDeferredObjectIds].sort(),
+    adaptiveRecallRepairCandidates: [...adaptiveRecallRepairCandidates]
+      .sort((left, right) => left.recallRepairId.localeCompare(right.recallRepairId)),
     candidates: [...candidates].sort((left, right) => left.learningObjectId.localeCompare(right.learningObjectId)).map((candidate) => ({
       id: candidate.learningObjectId, knowledgeItemId: candidate.knowledgeItemId, type: candidate.type, importance: candidate.importance,
       category: candidate.category, chapter: candidate.chapter, prerequisite: candidate.isPrerequisite, state: candidate.state, history: candidate.history,

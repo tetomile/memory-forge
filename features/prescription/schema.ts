@@ -4,8 +4,9 @@ import { groundingStatusSchema } from "@/features/grounding/quality";
 import { learningObjectTypeSchema } from "@/features/learning/schema";
 import { knowledgeCategorySchema, knowledgeImportanceSchema } from "@/features/knowledge/schema";
 import type { MedicalTaxonomyPrescriptionSignal } from "@/features/medical-taxonomy/prescription";
+import type { AdaptiveRecallRepairCandidate } from "@/features/recall-repair/adaptive";
 
-export const DAILY_PRESCRIPTION_ALGORITHM_VERSION = "p6-p1-01-v1";
+export const DAILY_PRESCRIPTION_ALGORITHM_VERSION = "p6-p1-01-v2-adaptive-recall-repair";
 
 export const dailyPrescriptionPlanStatusSchema = z.enum([
   "on_track",
@@ -19,6 +20,7 @@ export const dailyPrescriptionQueueTypeSchema = z.enum([
   "overdue_review",
   "due_review",
   "new_learning",
+  "recall_repair_follow_up",
 ]);
 
 export const dailyPrescriptionReasonCodeSchema = z.enum([
@@ -35,6 +37,7 @@ export const dailyPrescriptionReasonCodeSchema = z.enum([
   "new_item_needed",
   "prerequisite",
   "carryover_from_previous_plan",
+  "recall_repair_follow_up",
 ]);
 
 export const dailyPrescriptionReasonLabel: Record<z.infer<typeof dailyPrescriptionReasonCodeSchema>, string> = {
@@ -51,7 +54,18 @@ export const dailyPrescriptionReasonLabel: Record<z.infer<typeof dailyPrescripti
   new_item_needed: "今日の残り時間で導入できます",
   prerequisite: "前提となる知識です",
   carryover_from_previous_plan: "前回の計画から持ち越しです",
+  recall_repair_follow_up: "誤答を補強した内容を再確認します",
 };
+
+export const adaptiveRecallRepairFollowUpPolicySchema = z.enum([
+  "exam_0_2_hours",
+  "exam_0_2_next_day",
+  "exam_3_7_next_day",
+  "exam_3_7_day_3",
+  "exam_8_plus_next_day",
+  "exam_8_plus_day_7",
+  "fsrs_due",
+]);
 
 export const dailyPrescriptionItemSchema = z.object({
   learningObjectId: z.uuid(),
@@ -65,6 +79,10 @@ export const dailyPrescriptionItemSchema = z.object({
   knowledgeItemId: z.uuid(),
   chapter: z.string(),
   isNew: z.boolean(),
+  recallRepairId: z.uuid().nullable().optional(),
+  recallRepairTargetDate: z.iso.date().nullable().optional(),
+  recallRepairNotBeforeAt: z.string().datetime().nullable().optional(),
+  recallRepairPolicy: adaptiveRecallRepairFollowUpPolicySchema.nullable().optional(),
   completedAt: z.string().nullable().optional(),
 });
 
@@ -170,6 +188,7 @@ export type DailyPrescriptionInput = {
   profile: PrescriptionProfile;
   candidates: readonly PrescriptionCandidate[];
   previousDeferredObjectIds?: readonly string[];
+  adaptiveRecallRepairCandidates?: readonly AdaptiveRecallRepairCandidate[];
 };
 
 export const prescriptionRequestSchema = z.object({

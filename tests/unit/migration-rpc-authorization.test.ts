@@ -42,6 +42,8 @@ describe("migration and RPC authorization manifest", () => {
       "20260714240000_phase6_minimal_generation_versioning.sql",
       "20260715110000_phase6_automatic_medical_taxonomy.sql",
       "20260716110000_phase6_grounded_recall_repair.sql",
+      "20260716120000_adaptive_recall_repair_types.sql",
+      "20260716121000_adaptive_grounded_recall_repair.sql",
     ]);
   });
 
@@ -236,6 +238,23 @@ describe("migration and RPC authorization manifest", () => {
     expect(phase6).toContain("completed_items = completed_items + 1");
     expect(phase6).toContain("recall_repair_completed");
     expect(phase6).not.toMatch(/grant execute[^;]+start_own_recall_repair[^;]+to anon/);
+  });
+
+  it("keeps adaptive Recall Repair inside owner-scoped Daily Prescription capacity without changing FSRS", () => {
+    const types = migration("20260716120000_adaptive_recall_repair_types.sql");
+    const phase6 = migration("20260716121000_adaptive_grounded_recall_repair.sql");
+    expect(types).toContain("add value if not exists 'recall_repair_follow_up'");
+    expect(phase6).toContain("add column recall_repair_id uuid unique");
+    expect(phase6).toContain("recall_repair_policy in");
+    expect(phase6).toContain("create or replace function public.attach_own_adaptive_recall_repair_follow_ups");
+    expect(phase6).toContain("v_user_id uuid := auth.uid()");
+    expect(phase6).toContain("public.owns_course(course_id)");
+    expect(phase6).toContain("public.owns_learning_object(lo.id)");
+    expect(phase6).toContain("jsonb_array_length(p_follow_ups) > 3");
+    expect(phase6).toContain("Recall repair follow-up is already scheduled");
+    expect(phase6).toContain("revoke all on function public.attach_own_adaptive_recall_repair_follow_ups(uuid, jsonb) from public, anon");
+    expect(phase6).not.toContain("update public.review_states");
+    expect(phase6).not.toMatch(/grant execute[^;]+attach_own_adaptive_recall_repair_follow_ups[^;]+to anon/);
   });
 
   it("keeps P6-P1-02 route decisions owner-scoped and rejects cross-Knowledge-Item object links", () => {

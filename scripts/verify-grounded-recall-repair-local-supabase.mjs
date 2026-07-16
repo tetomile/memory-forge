@@ -31,7 +31,7 @@ const unsafeEvent = await owner.client.rpc("record_product_event", eventPayload(
 assert(Boolean(unsafeEvent.error), "repair events must reject source excerpts");
 const foreignEvent = await other.client.rpc("record_product_event", eventPayload({ p_course_id: fixture.courseId, p_learning_object_id: fixture.repairs.cloze, p_properties: { reason_code: "knowledge_gap", question_type: "cloze", repair_scope: "same_knowledge_item" } }));
 assert(Boolean(foreignEvent.error), "other user must not record an event for owner repair data");
-await verifyPrescriptionIsolation(owner, fixture);
+await verifyPrescriptionIsolation(owner, other, fixture);
 
 const repairRows = await own(owner.client.from("recall_repairs").select("reason, status, repair_learning_object_id, repair_review_log_id").eq("user_id", owner.id), "owner repair rows");
 assert(repairRows.some((row) => row.reason === "knowledge_gap" && row.status === "completed" && row.repair_review_log_id), "repair completion must retain a separate review log");
@@ -43,7 +43,7 @@ assert(Boolean(foreignStart.error), "other user must not start repair from owner
 const chained = await owner.client.rpc("start_own_recall_repair", { p_review_log_id: knowledge.repairReviewLogId, p_reason: "knowledge_gap" });
 assert(Boolean(chained.error), "a repair review must never start a repair chain");
 
-console.log("Grounded Recall Repair local verification passed: Again/Hard routing, grounded-only fallback, issue/skip paths, FSRS separation, no chain, and two-user RLS/RPC isolation.");
+console.log("Adaptive Grounded Recall Repair local verification passed: Again/Hard routing, grounded-only fallback, exam-adaptive Daily Prescription follow-up, FSRS separation, no chain, and two-user RLS/RPC isolation.");
 
 async function createFixture(actor) {
   const course = await own(actor.client.from("courses").insert({ user_id: actor.id, title: `Recall Repair ${randomUUID()}`, learning_mode: "medicine", status: "active" }).select("id").single(), "course");
@@ -126,7 +126,7 @@ async function completeRepair(actor, flow, rating) {
   return repair.id;
 }
 
-async function verifyPrescriptionIsolation(actor, fixture) {
+async function verifyPrescriptionIsolation(actor, otherActor, fixture) {
   const prescription = await own(actor.client.rpc("save_study_prescription", prescriptionInput(fixture)), "prescription");
   const started = await own(actor.client.rpc("start_study_prescription", { p_prescription_id: prescription.prescriptionId }), "prescription start");
   const flow = await reviewExistingSession(actor, started.sessionId, fixture.origins.prescription, "again", "knowledge_gap");
@@ -138,11 +138,35 @@ async function verifyPrescriptionIsolation(actor, fixture) {
   const session = await own(actor.client.from("study_sessions").select("completed_items, cards_reviewed, again_count, hard_count").eq("id", started.sessionId).single(), "prescription session after repair");
   assert(afterRepair.id === beforeRepair.id && afterRepair.completed_at === beforeRepair.completed_at && afterRepair.study_session_item_id !== repairItemId, "a repair must not add or re-complete a Daily Prescription item");
   assert(session.completed_items === 1 && session.cards_reviewed === 1 && session.again_count === 1 && session.hard_count === 0, "a repair rating must not inflate normal session completion counters");
+
+  const repairObject = await own(actor.client.from("learning_objects").select("knowledge_item_id").eq("id", fixture.repairs.prescriptionCloze).single(), "repair Learning Object");
+  const adaptivePrescription = await own(actor.client.rpc("save_study_prescription", adaptivePrescriptionInput(fixture, fixture.repairs.prescriptionCloze, repairObject.knowledge_item_id)), "adaptive prescription");
+  const date = new Date().toISOString().slice(0, 10);
+  const followUp = [{ repair_id: flow.selection.repairId, learning_object_id: fixture.repairs.prescriptionCloze, target_date: date, not_before_at: null, policy: "exam_3_7_next_day" }];
+  const attached = await own(actor.client.rpc("attach_own_adaptive_recall_repair_follow_ups", { p_prescription_id: adaptivePrescription.prescriptionId, p_follow_ups: followUp }), "adaptive repair attachment");
+  assert(attached.attachedCount === 1, "one completed repair must attach at most one adaptive follow-up");
+  const attachedAgain = await own(actor.client.rpc("attach_own_adaptive_recall_repair_follow_ups", { p_prescription_id: adaptivePrescription.prescriptionId, p_follow_ups: followUp }), "idempotent adaptive repair attachment");
+  assert(attachedAgain.attachedCount === 1, "reattaching the same follow-up must be idempotent");
+  const adaptiveItem = await own(actor.client.from("study_prescription_items").select("id, recall_repair_id, recall_repair_policy, completed_at").eq("prescription_id", adaptivePrescription.prescriptionId).single(), "adaptive prescription item");
+  assert(adaptiveItem.recall_repair_id === flow.selection.repairId && adaptiveItem.recall_repair_policy === "exam_3_7_next_day", "adaptive follow-up must retain repair provenance without copied content");
+  const foreignAttach = await otherActor.client.rpc("attach_own_adaptive_recall_repair_follow_ups", { p_prescription_id: adaptivePrescription.prescriptionId, p_follow_ups: followUp });
+  assert(Boolean(foreignAttach.error), "other user must not attach a foreign adaptive repair follow-up");
+  const foreignItemRead = await otherActor.client.from("study_prescription_items").select("id").eq("id", adaptiveItem.id);
+  assert(!foreignItemRead.error && foreignItemRead.data.length === 0, "other user must not read adaptive repair prescription items");
+
+  const adaptiveSession = await own(actor.client.rpc("start_study_prescription", { p_prescription_id: adaptivePrescription.prescriptionId }), "adaptive prescription start");
+  const adaptiveSessionItem = await own(actor.client.from("study_session_items").select("id").eq("study_session_id", adaptiveSession.sessionId).single(), "adaptive session item");
+  const beforeLogs = await own(actor.client.from("review_logs").select("id").eq("learning_object_id", fixture.repairs.prescriptionCloze), "adaptive review logs before");
+  await own(actor.client.rpc("record_study_review", { p_session_id: adaptiveSession.sessionId, p_session_item_id: adaptiveSessionItem.id, p_learning_object_id: fixture.repairs.prescriptionCloze, p_rating: "good", p_user_answer: "", p_automatic_judgement: true, p_user_corrected_judgement: null, p_response_time_ms: 1000, p_confidence_level: null, p_hint_used: false, p_idempotency_key: randomUUID(), p_reviewed_at: new Date().toISOString(), p_next_card: card(), p_retrievability: 0.9 }), "adaptive follow-up review");
+  const afterLogs = await own(actor.client.from("review_logs").select("id").eq("learning_object_id", fixture.repairs.prescriptionCloze), "adaptive review logs after");
+  const completedAdaptiveItem = await own(actor.client.from("study_prescription_items").select("completed_at").eq("id", adaptiveItem.id).single(), "completed adaptive prescription item");
+  assert(afterLogs.length === beforeLogs.length + 1 && completedAdaptiveItem.completed_at !== null, "the scheduled follow-up must save one ordinary review and complete its own Prescription item");
 }
 
 function card() { const now = new Date().toISOString(); return { fsrsState: "learning", dueAt: new Date(Date.now() + 86_400_000).toISOString(), stability: 1, difficulty: 5, lastReviewedAt: now, scheduledDays: 1, elapsedDays: 0, learningSteps: 0, reps: 1, lapses: 0 }; }
 function prescriptionInput(fixture) { const date = new Date().toISOString().slice(0, 10); return { p_course_id: fixture.courseId, p_prescription_date: date, p_timezone: "Asia/Tokyo", p_profile_version: fixture.profileVersion, p_algorithm_version: "grounded-recall-repair-local", p_input_fingerprint: `repair-${randomUUID()}`, p_plan_status: "on_track", p_exam_date: null, p_days_until_exam: null, p_daily_study_minutes: 10, p_estimated_minutes: 2, p_estimated_seconds: 75, p_available_seconds: 600, p_due_count: 0, p_overdue_count: 0, p_new_count: 1, p_deferred_due_count: 0, p_priority_topics: [{ chapter: "Repair", itemCount: 1 }], p_seven_day_forecast: Array.from({ length: 7 }, (_, index) => ({ date: new Date(Date.now() + index * 86_400_000).toISOString().slice(0, 10), dueReviewCount: 0, estimatedReviewMinutes: 0, expectedNewCount: 0, expectedTotalMinutes: 0, isApproximation: false })), p_items: [{ learning_object_id: fixture.origins.prescription, queue_type: "new_learning", queue_order: 1, estimated_seconds: 75, reason_codes: ["important", "new_item_needed"], due_at_snapshot: null, overdue_seconds_snapshot: 0, importance_snapshot: "important", knowledge_item_id: fixture.prescriptionKnowledgeId, chapter_snapshot: "Repair", is_new: true }] }; }
+function adaptivePrescriptionInput(fixture, learningObjectId, knowledgeItemId) { const date = new Date().toISOString().slice(0, 10); return { p_course_id: fixture.courseId, p_prescription_date: date, p_timezone: "Asia/Tokyo", p_profile_version: fixture.profileVersion, p_algorithm_version: "adaptive-grounded-recall-repair-local", p_input_fingerprint: `adaptive-repair-${randomUUID()}`, p_plan_status: "on_track", p_exam_date: date, p_days_until_exam: 5, p_daily_study_minutes: 10, p_estimated_minutes: 2, p_estimated_seconds: 75, p_available_seconds: 600, p_due_count: 0, p_overdue_count: 0, p_new_count: 0, p_deferred_due_count: 0, p_priority_topics: [{ chapter: "Repair", itemCount: 1 }], p_seven_day_forecast: Array.from({ length: 7 }, (_, index) => ({ date: new Date(Date.now() + index * 86_400_000).toISOString().slice(0, 10), dueReviewCount: 0, estimatedReviewMinutes: 0, expectedNewCount: 0, expectedTotalMinutes: 0, isApproximation: false })), p_items: [{ learning_object_id: learningObjectId, queue_type: "recall_repair_follow_up", queue_order: 1, estimated_seconds: 75, reason_codes: ["recall_repair_follow_up"], due_at_snapshot: null, overdue_seconds_snapshot: 0, importance_snapshot: "important", knowledge_item_id: knowledgeItemId, chapter_snapshot: "Repair", is_new: false }] }; }
 function eventPayload(overrides = {}) { return { p_event_name: "recall_repair_started", p_event_version: 1, p_occurred_at: new Date().toISOString(), p_source: "route_handler", p_route_key: "study_session", p_course_id: null, p_document_id: null, p_knowledge_item_id: null, p_learning_object_id: null, p_prescription_id: null, p_study_session_id: null, p_review_log_id: null, p_feedback_id: null, p_idempotency_key: `repair:${randomUUID()}`, p_properties: {}, p_app_version: null, ...overrides }; }
-async function user(label) { const client = createClient(status.API_URL, status.ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }); const signed = await client.auth.signUp({ email: `repair-${label}-${randomUUID()}@example.test`, password: `Rr-${randomUUID()}-aA1!` }); if (signed.error || !signed.data.user || !signed.data.session) throw new Error("test user creation failed"); return { client, id: signed.data.user.id }; }
+async function user(label) { const client = createClient(status.API_URL, status.ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }); const signed = await client.auth.signUp({ email: `repair-${label}-${randomUUID()}@example.test`, password: `Rr-${randomUUID()}-aA1!` }); if (signed.error || !signed.data.user || !signed.data.session) throw new Error(`test user creation failed: ${signed.error?.message ?? "no authenticated session"}`); return { client, id: signed.data.user.id }; }
 async function own(operation, label) { const result = await operation; if (result.error) throw new Error(`${label} failed: ${result.error.message}`); if (result.data === null || result.data === undefined) throw new Error(`${label} returned no data`); return result.data; }
 function assert(condition, message) { if (!condition) throw new Error(message); }
