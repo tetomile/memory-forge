@@ -5,6 +5,16 @@ import { getRoundPhase, ROUND_CASE, toPublicRoundPhase } from "@/features/rounds
 export const metadata: Metadata = {
   title: "Rounds — Every mistake becomes future practice",
   description: "A source-grounded clinical reasoning demo that turns missed concepts into future FSRS practice.",
+  openGraph: {
+    locale: "en_US",
+    title: "Memory Forge: Rounds — Every mistake becomes future practice",
+    description: "A three-minute synthetic clinical reasoning demo that turns missed concepts into source-grounded future practice.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Memory Forge: Rounds — Every mistake becomes future practice",
+    description: "A three-minute synthetic clinical reasoning demo that turns missed concepts into source-grounded future practice.",
+  },
 };
 
 export default function RoundsPage() {

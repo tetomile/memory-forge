@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FixtureRoundsEvaluationProvider } from "@/features/rounds/fallback-provider";
 import { calculateRiskDelta, determineNextPhase, evaluateRoundTurn, validateEvaluationForPhase } from "@/features/rounds/engine";
-import { getRoundPhase } from "@/features/rounds/case";
+import { getRoundPhase, ROUND_PHASES } from "@/features/rounds/case";
 import { scheduleApprovedRoundCandidates } from "@/features/rounds/local-fsrs";
 import type { RoundEvaluation, RoundReviewCandidate } from "@/features/rounds/schema";
 
@@ -34,6 +34,26 @@ describe("Rounds deterministic engine", () => {
     expect(result.evaluation.unsafe_assumptions).toHaveLength(1);
     expect(result.nextPhase?.id).toBe("safety-pause");
     expect(result.riskDelta).toBeGreaterThan(0);
+  });
+
+  it("keeps the English demo path aligned with the existing phase rubric", async () => {
+    const provider = new FixtureRoundsEvaluationProvider();
+    const expectedMissing = {
+      "initial-assessment": ["consider_aortic_dissection", "assess_pulse_bp_difference"],
+      "safety-pause": ["assess_pulse_bp_difference"],
+      "diagnostic-discrimination": [],
+      "immediate-management": [],
+      synthesis: [],
+    } as const;
+    for (const phase of Object.values(ROUND_PHASES)) {
+      const result = await provider.evaluate({
+        phase,
+        answer: phase.demoAnswer,
+        safetyIdentifier: "rounds-demo-answer-test",
+      });
+      expect(result.evaluation.missing_concepts, phase.id).toEqual(expectedMissing[phase.id]);
+      expect(result.evaluation.evidence_ids.length, phase.id).toBeGreaterThan(0);
+    }
   });
 
   it("rejects evidence and concepts outside the active phase", () => {

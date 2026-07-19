@@ -88,6 +88,7 @@ export const publicRoundPhaseSchema = z.object({
   patientUpdate: z.string().min(1),
   question: z.string().min(1),
   promptHint: z.string().min(1),
+  demoAnswer: z.string().min(2).max(1_200),
 });
 export type PublicRoundPhase = z.infer<typeof publicRoundPhaseSchema>;
 

@@ -64,11 +64,15 @@
 .patientUpdate span { color: #a85820; font-size: 10px; font-weight: 730; text-transform: uppercase; letter-spacing: .13em; }
 .patientUpdate p { margin: .65rem 0 0; font-size: .95rem; line-height: 1.75; }
 .questionBlock { padding: 2.2rem 0 1.3rem; }
+.attendingLabel { display: block; margin-bottom: .6rem; color: #a85820; font-size: 10px; font-weight: 730; letter-spacing: .13em; text-transform: uppercase; }
 .questionBlock h3 { max-width: 720px; margin: 0; font-size: clamp(1.65rem,4vw,2.65rem); line-height: 1.18; letter-spacing: -.055em; }
 .questionBlock p { margin: .8rem 0 0; color: #6b736d; font-size: .8rem; }
 .answerBlock label { display: block; margin-bottom: .55rem; font-size: .75rem; font-weight: 720; }
 .answerBlock textarea { width: 100%; min-height: 160px; resize: vertical; border: 1px solid #bbb8ae; border-radius: 16px; background: rgba(255,255,255,.62); padding: 1rem; line-height: 1.65; color: #171c19; }
 .answerMeta { display: flex; margin: .5rem 0 1rem; justify-content: space-between; color: #7a827c; font-size: .66rem; }
+.demoAnswerRow { display: flex; margin: 0 0 1rem; padding: .75rem .85rem; align-items: center; justify-content: space-between; gap: .8rem; border: 1px solid #d7cbb9; border-radius: 12px; background: rgba(255,255,255,.4); color: #68716b; font-size: .68rem; line-height: 1.45; }
+.demoAnswerRow button { flex: 0 0 auto; min-height: 36px; padding: .45rem .7rem; border: 1px solid #1f4d40; border-radius: 99px; background: #eef3ef; color: #1f4d40; font-size: .68rem; font-weight: 720; }
+.demoAnswerRow button:disabled { cursor: not-allowed; opacity: .5; }
 .answerBlock > .primaryButton { width: 100%; }
 .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.28); border-top-color: white; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -155,6 +159,7 @@
   .railTop { margin: 0 0 .8rem; }.metricRow { margin-top: 0; }.riskBlock { margin-top: .9rem; padding: .7rem; }.riskBlock small { display: none; }
   .workspace { padding: 1.4rem 1rem 4rem; }.phaseHeader h2 { font-size: 1.2rem; }.caseStatus { display: none; }
   .patientUpdate { padding: 1rem; }.questionBlock { padding-top: 1.6rem; }.questionBlock h3 { font-size: 1.75rem; }
+  .demoAnswerRow { align-items: flex-start; flex-direction: column; }.demoAnswerRow button { width: 100%; }
   .signalGrid { grid-template-columns: 1fr; }.signalCard { min-height: auto; }
   .summaryGrid { grid-template-columns: 1fr; }.candidateHeader { align-items: flex-start; flex-direction: column; }
   .actionBar > *, .finalActions > * { width: 100%; }.queueDisclosure { text-align: left; }

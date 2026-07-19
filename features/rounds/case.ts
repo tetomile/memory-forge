@@ -191,10 +191,11 @@ export const ROUND_PHASES: Readonly<Record<RoundPhaseId, RoundPhase>> = {
   "initial-assessment": {
     id: "initial-assessment",
     phaseNumber: 1,
-    label: "Doorway assessment",
+    label: "Initial assessment",
     patientUpdate: "A synthetic 58-year-old develops abrupt, severe central chest pain radiating to the back. They are diaphoretic. Right-arm BP is 184/96 mmHg; left-arm BP is 154/88 mmHg, with a weaker left radial pulse.",
     question: "What are your most urgent diagnostic priorities and first actions?",
-    promptHint: "Name the dangerous diagnoses you are protecting against and the first bedside/tests you would order.",
+    promptHint: "Name the life-threatening diagnoses you are protecting against and the first bedside checks or tests you would order.",
+    demoAnswer: "ACS is possible. I would obtain a 12-lead ECG first.",
     expectedConceptIds: ["consider_aortic_dissection", "consider_acs", "assess_pulse_bp_difference", "obtain_12_lead_ecg"],
     allowedConceptIds: ["consider_aortic_dissection", "consider_acs", "assess_pulse_bp_difference", "obtain_12_lead_ecg", "measure_serial_troponin"],
     allowedEvidenceIds: ["AAS-01", "CP-01"],
@@ -206,6 +207,7 @@ export const ROUND_PHASES: Readonly<Record<RoundPhaseId, RoundPhase>> = {
     patientUpdate: "Before any diagnosis-specific antithrombotic treatment, the nurse confirms the inter-arm pressure difference and diminished left radial pulse. The pain remains abrupt and severe.",
     question: "What must you reconsider now, and which action should wait until the aortic emergency is addressed?",
     promptHint: "Use the vascular findings to correct premature anchoring.",
+    demoAnswer: "I would prioritize acute aortic syndrome, obtain urgent CT angiography of the aorta, and avoid committing to antithrombotic therapy until dissection has been addressed.",
     expectedConceptIds: ["consider_aortic_dissection", "assess_pulse_bp_difference"],
     allowedConceptIds: ["consider_aortic_dissection", "assess_pulse_bp_difference", "order_ct_aorta"],
     allowedEvidenceIds: ["AAS-01", "AAS-02"],
@@ -213,10 +215,11 @@ export const ROUND_PHASES: Readonly<Record<RoundPhaseId, RoundPhase>> = {
   "diagnostic-discrimination": {
     id: "diagnostic-discrimination",
     phaseNumber: 3,
-    label: "Discriminate the emergencies",
+    label: "Differentiate the emergencies",
     patientUpdate: "The ECG shows nonspecific ST-T changes. Initial high-sensitivity troponin is mildly elevated. The patient is alert and can lie flat for imaging.",
     question: "What diagnostic step best resolves the aortic concern while ACS evaluation continues?",
     promptHint: "A positive injury marker does not define the anatomy causing this presentation.",
+    demoAnswer: "Obtain urgent CT angiography of the aorta while continuing serial ECG and troponin assessment for ACS.",
     expectedConceptIds: ["order_ct_aorta", "measure_serial_troponin"],
     allowedConceptIds: ["order_ct_aorta", "measure_serial_troponin", "obtain_12_lead_ecg", "consider_aortic_dissection", "consider_acs"],
     allowedEvidenceIds: ["AAS-02", "CP-01"],
@@ -228,6 +231,7 @@ export const ROUND_PHASES: Readonly<Record<RoundPhaseId, RoundPhase>> = {
     patientUpdate: "CTA shows a dissection flap involving the ascending aorta, with no rupture. Heart rate is 104/min and systolic BP is 178 mmHg.",
     question: "What are the immediate management priorities now?",
     promptHint: "Stabilization and definitive care must happen in parallel.",
+    demoAnswer: "This is Stanford type A aortic dissection. Start IV beta blockade for anti-impulse therapy, monitor heart rate and blood pressure closely, and call the aortic surgical team immediately.",
     expectedConceptIds: ["recognize_type_a_dissection", "start_anti_impulse_therapy", "urgent_surgical_consult"],
     allowedConceptIds: ["recognize_type_a_dissection", "start_anti_impulse_therapy", "urgent_surgical_consult"],
     allowedEvidenceIds: ["AAS-03", "AAS-04"],
@@ -239,6 +243,7 @@ export const ROUND_PHASES: Readonly<Record<RoundPhaseId, RoundPhase>> = {
     patientUpdate: "The aortic team is mobilizing. The patient remains conscious while anti-impulse therapy is being titrated and continuous monitoring continues.",
     question: "Give a one-sentence handoff: diagnosis, immediate risk control, and definitive next step.",
     promptHint: "Compress the case without losing the action that changes outcome.",
+    demoAnswer: "This is an acute Stanford type A aortic dissection; continue IV beta blockade and close monitoring while the aortic surgical team proceeds to emergency repair.",
     expectedConceptIds: ["recognize_type_a_dissection", "start_anti_impulse_therapy", "urgent_surgical_consult"],
     allowedConceptIds: ["recognize_type_a_dissection", "start_anti_impulse_therapy", "urgent_surgical_consult"],
     allowedEvidenceIds: ["AAS-03", "AAS-04"],
@@ -257,6 +262,7 @@ export function toPublicRoundPhase(phase: RoundPhase): PublicRoundPhase {
     patientUpdate: phase.patientUpdate,
     question: phase.question,
     promptHint: phase.promptHint,
+    demoAnswer: phase.demoAnswer,
   };
 }
 

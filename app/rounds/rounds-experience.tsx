@@ -156,10 +156,10 @@ export function RoundsExperience(props: {
           <div className={styles.introCopy}>
             <p className={styles.eyebrow}>Memory Forge: Rounds · Build Week demo</p>
             <h1>Every mistake becomes <span>future practice.</span></h1>
-            <p className={styles.lead}>Reason through one synthetic emergency. See what you recognized, what you missed, and turn the miss—not the whole conversation—into source-grounded FSRS practice.</p>
+            <p className={styles.lead}>Reason through one synthetic emergency in about three minutes. See what you recognized, what you missed, and turn the miss—not the whole conversation—into source-grounded FSRS practice.</p>
             <div className={styles.safetyNotice} role="note">
               <ShieldAlert size={18} aria-hidden="true" />
-              <span><strong>Educational use only.</strong> Synthetic case, not patient-specific advice. Do not enter personal or patient information.</span>
+              <span><strong>For educational demonstration only.</strong> This synthetic case is not clinical advice and does not represent a real patient. Do not enter PHI or other identifiable information.</span>
             </div>
             <fieldset className={styles.modePicker}>
               <legend>Evaluation mode</legend>
@@ -176,7 +176,7 @@ export function RoundsExperience(props: {
             <button className={styles.primaryButton} type="button" onClick={startRound}>
               Start a Round <ArrowRight size={18} />
             </button>
-            <p className={styles.microcopy}>No account. No upload. About 3 minutes.</p>
+            <p className={styles.microcopy}>No Memory Forge account. No upload. About 3 minutes.</p>
           </div>
           <div className={styles.casePreview} aria-label="Case preview">
             <div className={styles.previewTop}><span>Synthetic case 01</span><span>ED · Chest pain</span></div>
@@ -279,7 +279,7 @@ export function RoundsExperience(props: {
             <div className={styles.riskTrack} role="meter" aria-label="Clinical risk meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={risk}><span style={{ width: `${risk}%` }} /></div>
             <small>Deterministic simulation state—not a patient risk score.</small>
           </div>
-          <div className={styles.railSafety}><ShieldAlert size={16} /><span>Synthetic educational case. Do not enter patient data.</span></div>
+          <div className={styles.railSafety}><ShieldAlert size={16} /><span>Synthetic educational case—not clinical advice. Do not enter PHI.</span></div>
         </aside>
 
         <div className={styles.workspace}>
@@ -292,6 +292,7 @@ export function RoundsExperience(props: {
             <p>{phase.patientUpdate}</p>
           </article>
           <section className={styles.questionBlock}>
+            <span className={styles.attendingLabel}>Attending prompt · fixed case</span>
             <h3>{phase.question}</h3>
             <p>{phase.promptHint}</p>
           </section>
@@ -300,7 +301,11 @@ export function RoundsExperience(props: {
             <div className={styles.answerBlock}>
               <label htmlFor="round-answer">Your clinical reasoning</label>
               <textarea id="round-answer" value={answer} maxLength={1_200} onChange={(event) => setAnswer(event.target.value)} placeholder="Think aloud: differential, first actions, and what you would avoid…" disabled={loading} />
-              <div className={styles.answerMeta}><span>Free text · Japanese or English</span><span>{answer.length} / 1,200</span></div>
+              <div className={styles.answerMeta}><span>Free text · English demo</span><span>{answer.length} / 1,200</span></div>
+              <div className={styles.demoAnswerRow}>
+                <span>Need a fast path? Load the prewritten response for this phase, then submit it.</span>
+                <button type="button" onClick={() => setAnswer(phase.demoAnswer)} disabled={loading}>Load demo response</button>
+              </div>
               <button className={styles.primaryButton} type="button" onClick={submitAnswer} disabled={answer.trim().length < 2 || loading}>
                 {loading ? <><span className={styles.spinner} /> Evaluating meaning…</> : <>Commit response <ChevronRight size={18} /></>}
               </button>
@@ -340,7 +345,7 @@ function EvaluationPanel({ result, onContinue }: { result: RoundApiResponse; onC
       </div>
       <div className={styles.signalGrid}>
         <SignalCard icon={<Check size={16} />} title="Recognized" tone="recognized" items={result.recognized.map((item) => item.label)} />
-        <SignalCard icon={<BookOpen size={16} />} title="Missed" tone="missed" items={result.missed.map((item) => item.label)} />
+        <SignalCard icon={<BookOpen size={16} />} title="Missing" tone="missed" items={result.missed.map((item) => item.label)} />
         <SignalCard icon={<ShieldAlert size={16} />} title="Unsafe" tone="unsafe" items={result.evaluation.unsafe_assumptions} />
         <SignalCard icon={<AlertTriangle size={16} />} title="Unsupported" tone="unsupported" items={result.evaluation.unsupported_claims} />
       </div>
