@@ -62,7 +62,7 @@ Live Modeは`gpt-5.6-sol`、Responses API、`reasoning.effort: low`、`store: fa
 
 ## Cost gate
 
-GPT-5.6 Solは2026-07-19時点で入力 `$5 / 1M tokens`、cached input `$0.50 / 1M tokens`、出力 `$30 / 1M tokens`。Free API tierは非対応で、利用量に応じた従量課金である。1 phaseを入力約2,000 tokens、出力上限約700 tokensとした場合の保守的上限は約`$0.031`、5 phaseで約`$0.155`（retryを除く）。開発・CI・E2Eはfixtureで$0とし、実API smokeは資格情報、利用上限、残予算の確認後だけ行う。
+GPT-5.6 Solは2026-07-19時点で入力 `$5 / 1M tokens`、cached input `$0.50 / 1M tokens`、出力 `$30 / 1M tokens`。Free API tierは非対応で、利用量に応じた従量課金である。実装上限の1 phaseあたり入力約2,000 tokens、出力最大900 tokensで見積もると約`$0.037`、5 phaseで約`$0.185`（retryを除く）。開発・CI・E2Eはfixtureで$0とし、実API smokeは資格情報、利用上限、残予算の確認後だけ行う。
 
 支出はOpenAI Project budget alertとmodel rate limitで監視できるが、budget alertはhard capとして扱わない。目標総額2,000円、絶対上限5,000円を超える可能性があればLive検証を停止する。無料代替は検証済みFallback Modeである。
 

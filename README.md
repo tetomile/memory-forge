@@ -1,6 +1,29 @@
 # Memory Forge
 
-PDFの知識を、出典付きの想起課題と個人最適化された間隔反復へ変換する学習Webアプリです。現在のリポジトリは **Phase 0（設計）〜Phase 5（FSRS復習）を実装済み** です。MVP全体は未完成です。
+PDFの知識を、出典付きの想起課題と個人最適化された間隔反復へ変換する学習Webアプリです。Phase 0〜Phase 6 P1の学習基盤に加え、OpenAI Build WeekのEducation Track向け拡張 **Memory Forge: Rounds** を実装しています。
+
+## Memory Forge: Rounds
+
+**“Every mistake becomes future practice.”**
+
+`/rounds`では登録やPDFアップロードなしに、合成された急性胸痛症例を約3分で完走できます。自由回答を意味評価し、`recognized / missed / unsafe / unsupported`、根拠、回答に応じた次の質問を表示します。症例後は見落としから復習候補を作り、利用者がApproveした候補だけを既存FSRS adapterで将来の復習予定へ変換します。
+
+- **Live Mode:** GPT-5.6 Sol Responses APIのstrict Structured Outputsを使用します。
+- **Fallback Mode:** 検証済みの決定論的fixtureだけを使い、外部APIを呼びません。Liveとして表示しません。
+- 症例、患者状態、分岐、risk、根拠ID、FSRS登録条件は決定論的コードが管理します。
+- 合成症例のみを扱います。Educational use onlyで、患者固有の医学的助言ではありません。
+
+最短のローカルデモは次のとおりです。
+
+```bash
+nvm use
+npm ci
+npm run dev
+```
+
+ブラウザで `http://localhost:3000/rounds` を開き、Fallback Modeのまま `Start a Round` を選びます。Live Modeはサーバー専用`OPENAI_API_KEY`に加えて`ROUNDS_LIVE_ENABLED=true`を明示した場合だけ有効です。
+
+Build Weekで追加した範囲、3分デモ台本、AIと決定論的コードの境界は[BUILD_WEEK_SUBMISSION.md](docs/BUILD_WEEK_SUBMISSION.md)、検証結果は[ROUNDS_VERIFICATION.md](docs/ROUNDS_VERIFICATION.md)を参照してください。
 
 ## 現在できること
 
@@ -19,10 +42,11 @@ PDFの知識を、出典付きの想起課題と個人最適化された間隔�
 - 根拠付きAtomic Q&A/Cloze生成、品質検証、編集履歴、承認・非公開・削除、再生成候補
 - `ts-fsrs`によるAgain/Hard/Good/Easy、review state、追記型review log、再送の冪等性
 - 今日・新規・復習・教材別・5分・10分の学習セッション、中断再開、結果、7日due予測
+- 未認証で完走できるRounds合成症例、意味評価、決定論的分岐、根拠、AAR、承認済み候補のFSRS予定化
 - PostgreSQL初期スキーマ、全ユーザー所有テーブルのRLS、非公開Storageポリシー
 - Zod、Vitest、ESLint、TypeScript strictの基盤
 
-OCRそのものは実装せず、必要なPDFを`needs_review`として停止します。P6-01の教材別学習プロファイル、P6-02の決定論的Grounding Quality、P6-03のLearning Object品質フィードバックは実装済みです。daily prescription、actionable dashboard、Product Event基盤、運用整備は未実装です。Phase 5のlocal Supabase cross-user RLS/E2E検証は[PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)に記録しています。
+OCRそのものは実装せず、必要なPDFを`needs_review`として停止します。Phase 6 P0/P1の教材別学習プロファイル、Grounding Quality、品質フィードバック、Daily Prescription、Dashboard、privacy-safe Product Events、Onboarding、医学taxonomy、問題形式router、生成versioningと医学benchmarkは実装済みです。β用外部Supabase、実OpenAIモデル、公開環境の最終検証は未完了です。Phase 5のlocal Supabase cross-user RLS/E2E検証は[PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)に記録しています。
 
 ## 技術構成
 
@@ -53,13 +77,12 @@ Node.js 22.13以上が必須で、開発・検証の固定版は`.nvmrc`の **24
 
 3. Supabase Dashboardの Project Settings > API からURLとpublishable keyを設定します。Phase 3/4生成を実行する場合はサーバー専用`OPENAI_API_KEY`を設定します。`SUPABASE_SERVICE_ROLE_KEY`はPhase 1〜5の通常実行には不要です。どちらのsecretもクライアントへ公開しないでください。
 
-4. Supabase CLIで`supabase/migrations/`を順番に適用するか、SQL Editorで次の順に適用します。
+4. ローカルSupabaseでは、既存データを破棄してよい開発環境に限り、全Migrationをゼロから適用します。
 
-   - `20260710150000_initial_schema.sql`
-   - `20260711120000_phase2_pdf_pipeline.sql`
-   - `20260711160000_phase3_knowledge_pipeline.sql`
-   - `20260712120000_phase4_learning_objects.sql`
-   - `20260712150000_phase5_fsrs_review.sql`
+   ```bash
+   npx supabase start
+   npx supabase db reset
+   ```
 
 5. 開発サーバーを起動します。
 
@@ -123,6 +146,9 @@ OpenAI資格情報がない環境では生成APIはセットアップエラー�
 npm run typecheck
 npm run lint
 npm run test
+npm run test:e2e:rounds
+npm run test:e2e:local
+npm run benchmark:medical
 npm run test:coverage
 npm run build
 ```
@@ -138,3 +164,6 @@ npm run build
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Decisions](docs/DECISIONS.md)
+- [Build Week submission](docs/BUILD_WEEK_SUBMISSION.md)
+- [Rounds scope](docs/ROUNDS_SCOPE.md)
+- [Rounds verification](docs/ROUNDS_VERIFICATION.md)
