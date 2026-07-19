@@ -283,3 +283,111 @@ export const ACTION_TAG_BY_CONCEPT: Readonly<Partial<Record<RoundConceptId, Roun
   start_anti_impulse_therapy: "starts_anti_impulse",
   urgent_surgical_consult: "calls_aortic_surgery",
 };
+
+/** Presentation-only language choice for the public Rounds demo. Case IDs,
+ * evidence IDs, rubrics, and deterministic branching remain language-neutral.
+ */
+export type RoundLocale = "en" | "ja";
+
+type JapanesePhasePresentation = Omit<PublicRoundPhase, "id" | "phaseNumber">;
+type JapaneseConceptPresentation = { label: string; review: ReviewTemplate };
+
+const JAPANESE_PHASES: Readonly<Record<RoundPhaseId, JapanesePhasePresentation>> = {
+  "initial-assessment": {
+    label: "初期評価",
+    patientUpdate: "合成症例：58歳の患者が、背部へ放散する突然で強い前胸部痛を訴えています。発汗があり、右上肢血圧は184/96 mmHg、左上肢血圧は154/88 mmHgで、左橈骨動脈は弱く触れます。",
+    question: "最優先すべき鑑別と、最初に行う対応は何ですか？",
+    promptHint: "見逃せない疾患と、すぐに行う診察・検査を挙げてください。",
+    demoAnswer: "ACSの可能性があります。まず12誘導心電図を取ります。",
+  },
+  "safety-pause": {
+    label: "安全確認",
+    patientUpdate: "診断に特異的な抗血栓治療を行う前に、看護師が左右上肢の血圧差と左橈骨動脈の減弱を再確認しました。痛みは依然として突然で強いままです。",
+    question: "ここで何を考え直すべきですか？また、大動脈緊急疾患を評価するまで待つべき対応は何ですか？",
+    promptHint: "血管所見を使って、早すぎる思い込みを修正してください。",
+    demoAnswer: "急性大動脈症候群を優先し、緊急の大動脈CT血管造影を行います。解離への対応が済むまで抗血栓治療の開始は控えます。",
+  },
+  "diagnostic-discrimination": {
+    label: "緊急疾患を見分ける",
+    patientUpdate: "心電図では非特異的なST-T変化が見られます。初回の高感度トロポニンは軽度上昇しています。患者は意識清明で、画像検査のために仰臥位をとれます。",
+    question: "ACSの評価を続けながら、大動脈の懸念を最も適切に解決する診断手順は何ですか？",
+    promptHint: "心筋障害マーカーの上昇だけでは、今回の解剖学的原因は決まりません。",
+    demoAnswer: "ACSのための心電図・トロポニン評価を継続しつつ、緊急の大動脈CT血管造影を行います。",
+  },
+  "immediate-management": {
+    label: "解剖学的所見に対応する",
+    patientUpdate: "CTAで上行大動脈を含む解離フラップを認め、破裂はありません。心拍数は104/分、収縮期血圧は178 mmHgです。",
+    question: "いまの時点で、直ちに優先すべき対応は何ですか？",
+    promptHint: "安定化と根治的治療は並行して進める必要があります。",
+    demoAnswer: "Stanford A型大動脈解離です。抗インパルス療法として静注β遮断薬を開始し、心拍数・血圧を厳重に管理しながら、直ちに大動脈外科チームへ連絡します。",
+  },
+  synthesis: {
+    label: "緊急時のハンドオフ",
+    patientUpdate: "大動脈チームが招集されています。抗インパルス療法を調整し、持続モニタリングを続ける中、患者の意識は保たれています。",
+    question: "診断、直近のリスク管理、根治的な次の一手を含む一文のハンドオフをしてください。",
+    promptHint: "転帰を変える行動を落とさず、症例を簡潔にまとめてください。",
+    demoAnswer: "急性Stanford A型大動脈解離です。静注β遮断薬と厳重なモニタリングを継続し、大動脈外科チームによる緊急手術へ進みます。",
+  },
+};
+
+const JAPANESE_CONCEPTS: Readonly<Record<RoundConceptId, JapaneseConceptPresentation>> = {
+  consider_aortic_dissection: {
+    label: "急性大動脈症候群を鑑別に残す",
+    review: { type: "atomic_qa", prompt: "突然の胸背部痛と脈拍・血圧左右差から、直ちに疑うべき危険な診断は何ですか？", answer: "急性大動脈症候群（大動脈解離を含む）", explanation: "症状パターンと血管の左右差は、ACSだけに早合点しないための高リスク所見です。" },
+  },
+  consider_acs: {
+    label: "急性冠症候群を鑑別に残す",
+    review: { type: "atomic_qa", prompt: "ほかの致死的疾患を評価している間も、急性胸痛で鑑別に残すべき冠動脈緊急疾患は何ですか？", answer: "急性冠症候群", explanation: "大動脈疾患を評価していても、ACSに対する速やかな心電図・トロポニン評価は必要です。" },
+  },
+  assess_pulse_bp_difference: {
+    label: "両上肢の脈拍と血圧を確認する",
+    review: { type: "cloze", prompt: "突然の強い胸痛で、四肢間の{{blank}}は急性大動脈症候群の高リスク所見です。", answer: "脈拍または血圧の左右差", explanation: "限局した血管診察は灌流障害の手がかりを示すため、初期評価に含めるべきです。" },
+  },
+  obtain_12_lead_ecg: {
+    label: "早期に12誘導心電図を行う",
+    review: { type: "cloze", prompt: "急性胸痛では、来院後{{blank}}以内に12誘導心電図を取得し評価するべきです。", answer: "10分", explanation: "早期心電図はACSの並行評価の一部であり、大動脈疾患の評価中にも省略できません。" },
+  },
+  measure_serial_troponin: {
+    label: "心筋トロポニンを測定し経時変化を考慮する",
+    review: { type: "atomic_qa", prompt: "急性胸痛でACSを疑うとき、速やかに測定すべきバイオマーカーは何ですか？", answer: "心筋トロポニン", explanation: "トロポニンは心筋障害の評価に役立ちますが、ほかの致死的原因の評価を置き換えるものではありません。" },
+  },
+  order_ct_aorta: {
+    label: "緊急の大動脈CT画像を選ぶ",
+    review: { type: "atomic_qa", prompt: "血行動態が許す急性大動脈症候群疑いで、推奨される初期画像検査は何ですか？", answer: "大動脈CT血管造影", explanation: "CTは迅速かつ正確で、急性大動脈病変の範囲や合併症を示します。" },
+  },
+  start_anti_impulse_therapy: {
+    label: "適切な場合に抗インパルス療法を開始する",
+    review: { type: "cause_effect", prompt: "禁忌がない急性大動脈症候群で、静注β遮断薬を早期に使う理由は何ですか？", answer: "心拍数と血圧を下げ、大動脈壁へのインパルスを減らすため", explanation: "根治的治療を準備する間、抗インパルス療法は剪断応力を減らします。" },
+  },
+  urgent_surgical_consult: {
+    label: "大動脈外科チームへ直ちに連絡する",
+    review: { type: "atomic_qa", prompt: "急性Stanford A型大動脈解離を確認した後の、根治的治療チームへの次の行動は何ですか？", answer: "経験豊富な大動脈外科チームへの緊急コンサルト", explanation: "A型解離は外科的緊急疾患であり、内科的安定化と外科的計画を並行して進めます。" },
+  },
+  recognize_type_a_dissection: {
+    label: "上行大動脈病変をA型解離として認識する",
+    review: { type: "atomic_qa", prompt: "上行大動脈を含む急性大動脈解離はどのように分類されますか？", answer: "Stanford A型大動脈解離", explanation: "上行大動脈の病変はA型を示し、緊急外科治療が必要です。" },
+  },
+};
+
+const JAPANESE_EVIDENCE: Readonly<Record<string, Pick<RoundEvidence, "title" | "locator" | "excerpt">>> = {
+  "AAS-01": { title: "2022 ACC/AHA 大動脈疾患ガイドライン", locator: "急性大動脈症候群 — 診断評価", excerpt: "突然の強い胸痛・背部痛と脈拍または血圧の左右差は、急性大動脈症候群の高リスク所見です。" },
+  "AAS-02": { title: "2022 ACC/AHA 大動脈疾患ガイドライン", locator: "急性大動脈症候群の診断画像に関する推奨", excerpt: "急性大動脈症候群が疑われる場合、迅速かつ正確で解剖学的範囲を示せるCTが初期診断画像として推奨されます。" },
+  "AAS-03": { title: "2022 ACC/AHA 大動脈疾患ガイドライン", locator: "急性大動脈症候群の初期管理", excerpt: "禁忌がなければ、静注β遮断薬による抗インパルス療法と、血圧・心拍数の厳重なモニタリングを行います。" },
+  "AAS-04": { title: "2022 ACC/AHA 大動脈疾患ガイドライン", locator: "急性A型解離の管理", excerpt: "急性Stanford A型大動脈解離は外科的緊急疾患であり、経験豊富な大動脈外科チームへ直ちにコンサルトします。" },
+  "CP-01": { title: "2021 AHA/ACC 胸痛ガイドライン", locator: "急性胸痛 — 心電図とバイオマーカー", excerpt: "急性冠症候群が疑われる場合、来院後10分以内に心電図を取得・評価し、心筋トロポニンを速やかに測定します。" },
+};
+
+export function localizeRoundPhase(phase: PublicRoundPhase, locale: RoundLocale): PublicRoundPhase {
+  if (locale === "en") return phase;
+  return { id: phase.id, phaseNumber: phase.phaseNumber, ...JAPANESE_PHASES[phase.id] };
+}
+
+export function localizeRoundConcept(id: RoundConceptId, locale: RoundLocale): JapaneseConceptPresentation | RoundConcept {
+  return locale === "ja" ? JAPANESE_CONCEPTS[id] : ROUND_CONCEPTS[id];
+}
+
+export function localizeRoundEvidence(evidence: RoundEvidence, locale: RoundLocale): RoundEvidence {
+  if (locale === "en") return evidence;
+  const translated = JAPANESE_EVIDENCE[evidence.id];
+  return translated ? { ...evidence, ...translated } : evidence;
+}

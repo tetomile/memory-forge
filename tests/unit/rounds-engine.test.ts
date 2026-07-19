@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FixtureRoundsEvaluationProvider } from "@/features/rounds/fallback-provider";
 import { calculateRiskDelta, determineNextPhase, evaluateRoundTurn, validateEvaluationForPhase } from "@/features/rounds/engine";
-import { getRoundPhase, ROUND_PHASES } from "@/features/rounds/case";
+import { getRoundPhase, localizeRoundPhase, ROUND_PHASES } from "@/features/rounds/case";
 import { scheduleApprovedRoundCandidates } from "@/features/rounds/local-fsrs";
 import type { RoundEvaluation, RoundReviewCandidate } from "@/features/rounds/schema";
 
@@ -54,6 +54,20 @@ describe("Rounds deterministic engine", () => {
       expect(result.evaluation.missing_concepts, phase.id).toEqual(expectedMissing[phase.id]);
       expect(result.evaluation.evidence_ids.length, phase.id).toBeGreaterThan(0);
     }
+  });
+
+  it("keeps the Japanese demo path on the same fixed rubric and returns Japanese fallback feedback", async () => {
+    const provider = new FixtureRoundsEvaluationProvider("ja");
+    const initialPhase = getRoundPhase("initial-assessment");
+    const localizedPhase = { ...initialPhase, ...localizeRoundPhase(initialPhase, "ja") };
+    const result = await provider.evaluate({
+      phase: localizedPhase,
+      answer: localizedPhase.demoAnswer,
+      safetyIdentifier: "rounds-japanese-demo-answer-test",
+    });
+    expect(result.evaluation.recognized_concepts).toEqual(expect.arrayContaining(["consider_acs", "obtain_12_lead_ecg"]));
+    expect(result.evaluation.missing_concepts).toEqual(expect.arrayContaining(["consider_aortic_dissection", "assess_pulse_bp_difference"]));
+    expect(result.evaluation.feedback).toContain("時間依存性");
   });
 
   it("rejects evidence and concepts outside the active phase", () => {

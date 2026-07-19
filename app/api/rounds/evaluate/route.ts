@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { FixtureRoundsEvaluationProvider } from "@/features/rounds/fallback-provider";
+import type { RoundLocale } from "@/features/rounds/case";
 import { evaluateRoundTurn, RoundEvaluationBoundaryError } from "@/features/rounds/engine";
 import {
   assertRoundsModel,
@@ -28,9 +29,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const locale = request.headers.get("x-rounds-locale") === "ja" ? "ja" : "en";
     const provider = parsed.data.mode === "fallback"
-      ? new FixtureRoundsEvaluationProvider()
-      : configuredLiveProvider();
+      ? new FixtureRoundsEvaluationProvider(locale)
+      : configuredLiveProvider(locale);
     const result = await evaluateRoundTurn({
       phaseId: parsed.data.phase_id,
       answer: parsed.data.answer,
@@ -58,14 +60,14 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-function configuredLiveProvider(): OpenAIRoundsEvaluationProvider {
+function configuredLiveProvider(locale: RoundLocale): OpenAIRoundsEvaluationProvider {
   if (process.env.ROUNDS_LIVE_ENABLED !== "true") {
     throw new LiveRoundsConfigurationError("Live Mode is disabled for this deployment.");
   }
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new LiveRoundsConfigurationError("Live Mode has no server-side OpenAI credential.");
   const model = assertRoundsModel(process.env.ROUNDS_OPENAI_MODEL?.trim() || DEFAULT_ROUNDS_MODEL);
-  return new OpenAIRoundsEvaluationProvider(apiKey, model);
+  return new OpenAIRoundsEvaluationProvider(apiKey, model, fetch, locale);
 }
 
 function mapError(error: unknown): { status: number; code: string; message: string } {
