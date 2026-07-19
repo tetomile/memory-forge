@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e:local": "node scripts/run-local-beta-e2e.mjs",
+    "test:e2e:rounds": "playwright test --config=playwright.rounds.config.ts",
     "benchmark:medical": "vitest run tests/benchmark/medical-generation-benchmark.test.ts --reporter=verbose",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",

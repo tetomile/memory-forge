@@ -46,6 +46,9 @@ export default function Home() {
           <BrandMark />
         </Link>
         <nav className="flex items-center gap-2" aria-label="アカウント">
+          <Link className="button-secondary" href="/rounds">
+            Rounds demo
+          </Link>
           <Link className="button-ghost hidden sm:inline-flex" href="/login">
             ログイン
           </Link>
@@ -69,11 +72,11 @@ export default function Home() {
             PDFの内容を要約して終わらせない。知識を見極め、根拠付きの想起課題へ再設計し、定着する日まで復習を管理します。
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link className="button-primary button-large" href="/signup">
-              無料で学習スペースを作る <ArrowRight size={18} />
+            <Link className="button-primary button-large" href="/rounds">
+              Start a Round <ArrowRight size={18} />
             </Link>
-            <Link className="button-secondary button-large" href="/dashboard">
-              β版の学習画面を見る
+            <Link className="button-secondary button-large" href="/signup">
+              無料で学習スペースを作る
             </Link>
           </div>
           <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--muted)]">
