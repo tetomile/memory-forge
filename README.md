@@ -10,7 +10,7 @@ This repository also contains the broader Memory Forge foundation: private PDF i
 
 - **Public demo:** `[PLACEHOLDER: PUBLIC_DEMO_URL — the current Sites deployment is owner-only and does not contain d1b1f9d]`
 - **Demo video:** `[PLACEHOLDER: DEMO_VIDEO_URL — upload the final narrated video, no longer than 2:40]`
-- **Source repository:** `[PLACEHOLDER: SOURCE_REPOSITORY_URL — publish or privately share the verified submission commit]`
+- **Source repository:** https://github.com/tetomile/memory-forge
 
 ## Problem
 
@@ -139,7 +139,7 @@ OPENAI_API_KEY=<server-only secret>
 ROUNDS_OPENAI_MODEL=gpt-5.6-sol
 ```
 
-Never use a `NEXT_PUBLIC_*` variable for an OpenAI or Supabase server secret. A real GPT-5.6 Live smoke test remains outstanding and must not be reported as verified until it is run.
+Never use a `NEXT_PUBLIC_*` variable for an OpenAI or Supabase server secret. A budget-controlled real GPT-5.6 Live smoke was attempted on 2026-07-22: the initial phase succeeded twice with `modeUsed=live`, `model=gpt-5.6-sol`, and the expected schema, but both sessions then failed closed at the safety-pause evidence boundary. Live Mode is therefore not verified end to end; use Fallback Mode for the reproducible submission demo. See the verification record for details.
 
 ### Quality gates
 
@@ -160,7 +160,8 @@ The final local gate for implementation commit `d1b1f9d` covers 58 Vitest files 
 - **Implementation under verification:** `d1b1f9d` (`feat: add bilingual Rounds demo`)
 - **Current Sites deployment:** version 3 from `daded7c`, owner-only
 - **Not deployed:** `d1b1f9d`
-- **Not performed:** public Sites release, new Sites deployment, real GPT-5.6 Live smoke, GitHub push/repository publication, and any paid-service action
+- **Live smoke:** attempted locally on 2026-07-22; real connection and initial phase verified, full five-phase session not passed
+- **Not performed:** public Sites release, new Sites deployment, and final video upload
 - **Ready locally:** credential-free Fallback demo and submission materials, subject to the placeholders at the top of this README
 
 ## Documentation

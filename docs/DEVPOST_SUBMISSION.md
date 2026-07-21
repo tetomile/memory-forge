@@ -8,7 +8,7 @@ Updated: 2026-07-21
 - **Tagline:** Every mistake becomes future practice.
 - **Public demo:** `[PLACEHOLDER: PUBLIC_DEMO_URL — deploy d1b1f9d, intentionally enable public access, and smoke-test first]`
 - **Demo video:** `[PLACEHOLDER: DEMO_VIDEO_URL — upload the final narrated video, no longer than 2:40]`
-- **Source code:** `[PLACEHOLDER: SOURCE_REPOSITORY_URL — publish or privately share the verified submission commit]`
+- **Source code:** https://github.com/tetomile/memory-forge
 
 ## Short description
 
@@ -55,7 +55,7 @@ GPT-5.6 Sol is used only in Live Mode and only for semantic interpretation of th
 
 GPT-5.6 does not create the patient, diagnosis, evidence, branch, risk score, final review-card prompt/answer, FSRS rating, or due date. The request uses the Responses API with `store: false`, low reasoning effort, a strict JSON Schema, and a bounded output. The response must then pass Zod and current-phase allowlist validation. Unknown IDs, overlapping categories, invalid evidence, refusal, timeout, malformed JSON, or schema failure are rejected before they can affect the case.
 
-The Live adapter and failure boundaries are covered by deterministic tests. A real GPT-5.6 Live smoke test has **not yet been performed** and is not claimed as a successful verification result.
+The Live adapter and failure boundaries are covered by deterministic tests. A budget-controlled real GPT-5.6 smoke was attempted on July 22, 2026. In both the original run and one retry, the initial phase returned the expected Live mode, `gpt-5.6-sol` model, and structured schema; the next phase produced an evidence reference outside the current-phase boundary and was rejected. This demonstrates the fail-closed boundary, but it is **not** a successful end-to-end Live verification.
 
 ## Challenges
 
@@ -74,7 +74,7 @@ The second challenge was preserving a useful demo when credentials or the upstre
 
 ## What is next
 
-Before public judging, we will run one budget-controlled real GPT-5.6 smoke session, deploy the verified `d1b1f9d` implementation, intentionally change Sites from owner-only to public, and smoke-test the public URL on Desktop and Mobile. We will also upload the narrated demo video and publish or privately share the exact verified source commit.
+Before public judging, we will diagnose the Live safety-pause boundary failure without weakening its allowlist, then rerun one budget-controlled synthetic smoke only after the cause is covered by tests. We will deploy the verified implementation, intentionally change Sites from owner-only to public, and smoke-test the public URL on Desktop and Mobile. We will also upload the narrated demo video and publish or privately share the exact verified source commit.
 
 Product follow-up would connect approved public-demo candidates to a signed-in learner's durable review queue with explicit consent, add more synthetic cases only after evidence review, and evaluate learning outcomes. It would not use real patient information or replace clinical judgment.
 
@@ -106,7 +106,7 @@ Expected results: 58 Vitest files / 274 tests, medical benchmark 24/24, and four
 
 ### Optional Live Mode
 
-Live Mode requires server-only `OPENAI_API_KEY`, `ROUNDS_LIVE_ENABLED=true`, and optionally `ROUNDS_OPENAI_MODEL=gpt-5.6-sol`. Do not expose the key through `NEXT_PUBLIC_*`. Because the real Live smoke is still outstanding, use Fallback Mode for reproducible judging until the submission status is updated.
+Live Mode requires server-only `OPENAI_API_KEY`, `ROUNDS_LIVE_ENABLED=true`, and optionally `ROUNDS_OPENAI_MODEL=gpt-5.6-sol`. Do not expose the key through `NEXT_PUBLIC_*`. Because the July 22 Live smoke did not complete all five phases, use Fallback Mode for reproducible judging until a later verification record explicitly passes.
 
 ## Build Week new-work disclosure
 

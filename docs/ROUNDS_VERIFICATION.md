@@ -1,6 +1,6 @@
 # Memory Forge: Rounds verification
 
-検証日: 2026-07-21（Asia/Tokyo）
+検証日: 2026-07-22（Asia/Tokyo）
 
 ## Verified target
 
@@ -8,8 +8,8 @@
 - Locales: English / Japanese
 - Browser projects: Desktop Chrome / Mobile iPhone 13 viewport on Chromium
 - Node.js: 24.14.0（`.nvmrc`）
-- OpenAI API: credential未設定、実呼び出しなし
-- External API cost: $0
+- OpenAI API: server-only local credentialで実smokeを試行。合成症例のみ、計4 request。credentialは未追跡
+- External API cost: exact usage/costはアプリlogへ記録せず、OpenAI usage dashboardでの確認待ち
 - Submission-material changes only; runtime implementationは`d1b1f9d`から変更していない
 
 ## Implementation boundary
@@ -33,9 +33,9 @@
 | `npm run test:e2e:rounds` | Success — English/Japanese × Desktop/Mobile, 4/4 |
 | `npm run build` | Success — `/api/rounds/evaluate` and `/rounds` emitted |
 | `git diff --check` | Success |
-| Tracked-file secret scan | Success — no private-key or supported credential signatures found |
+| Tracked-file and Git-history secret scan | Success — no private-key or supported credential signatures found |
 
-この最終passでは外部APIを呼ばず、Sites deploy、GitHub push、Supabase reset、full beta E2Eは実行していない。Fresh local Supabase reset（21 migrations）と既存beta flowを含むfull local E2Eは2026-07-19の過去検証で成功しているが、今回の最終gateの再実行結果としては数えない。
+deterministicな最終quality gate自体は外部APIを呼ばない。これとは別に下記のLive smokeでOpenAI APIを計4回呼び出した。Sites deploy、Supabase reset、full beta E2Eは実行していない。Fresh local Supabase reset（21 migrations）と既存beta flowを含むfull local E2Eは2026-07-19の過去検証で成功しているが、今回の最終gateの再実行結果としては数えない。
 
 ## Rounds browser matrix
 
@@ -61,14 +61,16 @@ Unit / integrationでは、Responses API request shape、invalid outputのfail-c
 
 ### GPT-5.6 Live Mode
 
-**Not performed.** `OPENAI_API_KEY`を設定せず、OpenAI APIを呼び出していない。したがって実GPT-5.6のsemantic quality、latency、token usage、cost、production runtime behaviorは成功扱いにしない。
+**Attempted on 2026-07-22; full-session smoke did not pass.** Server-only credentials and `ROUNDS_LIVE_ENABLED=true` were used locally for a synthetic English case with `gpt-5.6-sol`. Two budget-controlled sessions were attempted, with no raw answer, key, full prompt, or full response written to the verification log.
 
-実施前に必要なもの:
+| Attempt | `initial-assessment` | `safety-pause` | Remaining phases |
+| --- | --- | --- | --- |
+| 1 | HTTP 200; `modeUsed=live`; `model=gpt-5.6-sol`; schema `round-evaluation-v1`; 6.4 s | HTTP 502; `invalid_evidence_boundary`; 7.9 s | Not run |
+| 2 (single allowed retry) | HTTP 200; `modeUsed=live`; `model=gpt-5.6-sol`; schema `round-evaluation-v1`; 8.2 s | HTTP 502; `invalid_evidence_boundary`; 8.3 s | Not run |
 
-1. OpenAI Projectの支払設定、残予算、budget alert、model rate limitを確認する。
-2. `OPENAI_API_KEY`をserver-only secretとして設定し、`ROUNDS_LIVE_ENABLED=true`を明示する。
-3. `gpt-5.6-sol`で合成症例1 sessionだけを実行し、5 phase、strict output、mode表示、timeout/error path、概算costを確認する。
-4. raw回答、key、prompt全文、response全文を提出資料やlogへ記録しない。
+確認できたのは実OpenAI接続、Live mode/model表示、strict structured responseの受理、最初のdeterministic safety branch、およびphase allowlistが境界外evidenceを拒否するfail-closed動作である。5 phase完走、後半phaseのsemantic quality/latency、production runtime behaviorは未検証で、Live成功扱いにしない。API requestは合計4回で停止した。正確なtoken usageとcostはアプリlogへ記録していないため、OpenAI usage dashboardでの確認が残る。smoke後、ローカルの`ROUNDS_LIVE_ENABLED`は`false`へ戻した。
+
+再実施前に、secretを表示せずOpenAI側のusageを確認し、`safety-pause`で返された境界外evidenceの原因を再現可能なテストで特定する。修正する場合もcase truth、evidence allowlist、fail-closed validationを緩めない。
 
 ### ChatGPT Sites
 
@@ -84,8 +86,8 @@ owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9
 
 ### Source sharing and video
 
-- GitHub repository creation/push: not performed
-- Source URL: `[PLACEHOLDER: SOURCE_REPOSITORY_URL]`
+- GitHub repository: public, submission branch `main`
+- Source URL: https://github.com/tetomile/memory-forge
 - Final narrated video upload: not performed
 - Video URL: `[PLACEHOLDER: DEMO_VIDEO_URL]`
 
@@ -94,7 +96,7 @@ owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9
 - **Local Fallback demo:** Go
 - **English/Japanese Desktop/Mobile:** Go
 - **Deterministic medical benchmark:** Go
-- **GPT-5.6 Live Mode:** No-Go until a real smoke test succeeds
+- **GPT-5.6 Live Mode:** No-Go — real connection succeeded, but both attempts stopped at `safety-pause` with `invalid_evidence_boundary`
 - **Public Sites demo:** No-Go until `d1b1f9d` is deployed, intentionally made public, and smoke-tested
 - **Final Devpost submission:** No-Go while public demo, video, and source-sharing placeholders remain
 

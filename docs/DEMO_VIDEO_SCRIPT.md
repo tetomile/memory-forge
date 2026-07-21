@@ -7,7 +7,7 @@
 
 ## Recording setup
 
-- Record the verified Fallback Mode unless a real GPT-5.6 Live smoke has been completed and documented first.
+- Record the verified Fallback Mode. The July 22 real GPT-5.6 smoke did not complete all five phases, so it does not authorize a Live demo claim.
 - Keep the mode badge visible and never describe Fallback output as a Live response.
 - Use a 1440×900 or 1920×1080 browser window at 100% zoom.
 - Preload `/rounds`, the relevant source files, and the final test summary before recording.
@@ -54,7 +54,7 @@
 
 **Narration:**
 
-> In Live Mode, GPT-5.6 Sol handles only semantic interpretation: recognized and missing concepts, unsafe or unsupported claims, short feedback, and review suggestions. Strict Structured Outputs, Zod, and a phase allowlist reject invalid results. Deterministic code owns the case, evidence, branch, risk, final review content, approval gate, and FSRS due date. A real Live smoke is still pending, so I do not claim this Fallback run is Live.
+> In Live Mode, GPT-5.6 Sol handles only semantic interpretation: recognized and missing concepts, unsafe or unsupported claims, short feedback, and review suggestions. Strict Structured Outputs, Zod, and a phase allowlist reject invalid results. Deterministic code owns the case, evidence, branch, risk, final review content, approval gate, and FSRS due date. Our real smoke reached Live GPT-5.6, then correctly failed closed on an out-of-bound evidence reference, so I do not claim this Fallback run is Live.
 
 ### 2:19–2:32 — How Codex was used
 
