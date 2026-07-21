@@ -74,15 +74,15 @@ Unit / integrationでは、Responses API request shape、invalid outputのfail-c
 
 ### ChatGPT Sites
 
-- Current deployed version: **version 3**
-- Deployed source commit: **`daded7c`**
-- Access: **owner-only**
-- `d1b1f9d`: **not deployed**
-- Public demo URL: `[PLACEHOLDER: PUBLIC_DEMO_URL]`
-- New deploy in this submission-preparation pass: **not performed**
-- Public-access smoke: **not performed**
+- Current deployed version: **version 4**
+- Deployed source commit: **`75d83e6d999edc66f52aa7259212ecfe3afb10ce`**
+- Included Rounds implementation: **`d1b1f9d`**
+- Access: **public**
+- Public demo URL: https://memory-forge-learning.irukyu36.chatgpt.site/rounds
+- New deploy in this submission-preparation pass: **success**
+- Public-access smoke: **success — English/Japanese × Desktop/Mobile**
 
-owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9d`の配備、公開範囲変更、公開URLのDesktop/Mobile smokeが完了するまでproduction/public demoは未検証である。
+公開直後の4-test runではJapanese Desktop、English Mobile、Japanese Mobileが成功し、English Desktopの初回だけhydration前の`Start a Round` clickが反映されず20秒でtimeoutした。画面は正しい英語Fallback landingを表示し、同じEnglish Desktop testを1回だけ再実行すると4.8秒で全flowを完走した。最終的に4 matrixすべてで、未認証アクセス、言語表示、Fallback 5 phase、AAR、approval、FSRS previewを確認した。
 
 ### Source sharing and video
 
@@ -97,7 +97,7 @@ owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9
 - **English/Japanese Desktop/Mobile:** Go
 - **Deterministic medical benchmark:** Go
 - **GPT-5.6 Live Mode:** No-Go — real connection succeeded, but both attempts stopped at `safety-pause` with `invalid_evidence_boundary`
-- **Public Sites demo:** No-Go until `d1b1f9d` is deployed, intentionally made public, and smoke-tested
-- **Final Devpost submission:** No-Go until the latest Sites version is public and smoke-tested, and the Devpost form is submitted
+- **Public Sites demo:** Go
+- **Final Devpost submission:** Go after the Devpost form is completed with the verified URLs and required Codex `/feedback` Session ID
 
 ローカル提出パッケージは完成状態にできるが、未実施の外部gateを成功とは記録しない。

@@ -8,7 +8,7 @@ This repository also contains the broader Memory Forge foundation: private PDF i
 
 ## Submission links
 
-- **Public demo:** `[PLACEHOLDER: PUBLIC_DEMO_URL — the current Sites deployment is owner-only and does not contain d1b1f9d]`
+- **Public demo:** https://memory-forge-learning.irukyu36.chatgpt.site/rounds
 - **Demo video:** https://youtu.be/iciAMPHXoR0
 - **Source repository:** https://github.com/tetomile/memory-forge
 
@@ -158,10 +158,9 @@ The final local gate for implementation commit `d1b1f9d` covers 58 Vitest files 
 ## Current submission status
 
 - **Implementation under verification:** `d1b1f9d` (`feat: add bilingual Rounds demo`)
-- **Current Sites deployment:** version 3 from `daded7c`, owner-only
-- **Not deployed:** `d1b1f9d`
+- **Current Sites deployment:** version 4 from `75d83e6`, public; includes the `d1b1f9d` bilingual Rounds implementation
 - **Live smoke:** attempted locally on 2026-07-22; real connection and initial phase verified, full five-phase session not passed
-- **Not performed:** public Sites release, new Sites deployment, and final video upload
+- **External delivery:** public GitHub, public Sites demo, and public YouTube video are available
 - **Ready locally:** credential-free Fallback demo and submission materials, subject to the placeholders at the top of this README
 
 ## Documentation

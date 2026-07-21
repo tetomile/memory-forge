@@ -61,9 +61,9 @@ Gitのinclusive range表記では`ce7eb1f^..d1b1f9d`、直前milestoneとの実�
 ## Submission delivery status
 
 - README、Devpost本文、動画台本は英語で用意する。
-- 公開デモURLは最新Sites deployとpublic smokeの完了までplaceholderとする。動画URLは`https://youtu.be/iciAMPHXoR0`、source repositoryは`https://github.com/tetomile/memory-forge`である。
-- Sitesで現在配備済みなのは`daded7c`のversion 3で、accessはowner-onlyである。
-- `d1b1f9d`はまだSitesへ配備していない。
+- 公開デモURLは`https://memory-forge-learning.irukyu36.chatgpt.site/rounds`、動画URLは`https://youtu.be/iciAMPHXoR0`、source repositoryは`https://github.com/tetomile/memory-forge`である。
+- Sitesで現在配備済みなのは`75d83e6`のversion 4で、accessはpublicである。このcommitは`d1b1f9d`のbilingual Rounds実装を含む。
+- 公開URLのFallback ModeはEnglish/Japanese × Desktop/Mobileで完走した。配備直後のDesktop English初回のみhydration前clickでtimeoutし、同一testの1回の再実行は4.8秒で成功した。
 - 実GPT-5.6 Live smokeは2026-07-22に2 session（original + 1 retry）を試行した。両方ともinitial phaseはLive/`gpt-5.6-sol`/strict schemaで成功したが、`safety-pause`で`invalid_evidence_boundary`としてfail closedした。5 phase完走ではないため成功扱いにしない。
 - 最終動画は[DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md)の英語音声付き2分40秒以内の台本を正とする。
 
