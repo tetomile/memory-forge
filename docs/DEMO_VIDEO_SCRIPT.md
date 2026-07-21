@@ -80,4 +80,4 @@
 - Captions match the narration and do not replace the audio track.
 - No API keys, environment values, private URLs, notifications, or patient information appear on screen.
 - The visible mode matches the narration.
-- The uploaded video URL replaces `[PLACEHOLDER: DEMO_VIDEO_URL]` in README and Devpost copy.
+- Public YouTube video: https://youtu.be/iciAMPHXoR0

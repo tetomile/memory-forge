@@ -88,8 +88,8 @@ owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9
 
 - GitHub repository: public, submission branch `main`
 - Source URL: https://github.com/tetomile/memory-forge
-- Final narrated video upload: not performed
-- Video URL: `[PLACEHOLDER: DEMO_VIDEO_URL]`
+- Final narrated video upload: success — public YouTube, 2:34.41, 1440×900, audible English narration
+- Video URL: https://youtu.be/iciAMPHXoR0
 
 ## Final judgment
 
@@ -98,6 +98,6 @@ owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9
 - **Deterministic medical benchmark:** Go
 - **GPT-5.6 Live Mode:** No-Go — real connection succeeded, but both attempts stopped at `safety-pause` with `invalid_evidence_boundary`
 - **Public Sites demo:** No-Go until `d1b1f9d` is deployed, intentionally made public, and smoke-tested
-- **Final Devpost submission:** No-Go while public demo, video, and source-sharing placeholders remain
+- **Final Devpost submission:** No-Go until the latest Sites version is public and smoke-tested, and the Devpost form is submitted
 
 ローカル提出パッケージは完成状態にできるが、未実施の外部gateを成功とは記録しない。

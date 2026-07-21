@@ -1,13 +1,13 @@
 # Devpost submission copy — Memory Forge: Rounds
 
-Updated: 2026-07-21
+Updated: 2026-07-22
 
 ## Submission fields
 
 - **Project name:** Memory Forge: Rounds
 - **Tagline:** Every mistake becomes future practice.
 - **Public demo:** `[PLACEHOLDER: PUBLIC_DEMO_URL — deploy d1b1f9d, intentionally enable public access, and smoke-test first]`
-- **Demo video:** `[PLACEHOLDER: DEMO_VIDEO_URL — upload the final narrated video, no longer than 2:40]`
+- **Demo video:** https://youtu.be/iciAMPHXoR0
 - **Source code:** https://github.com/tetomile/memory-forge
 
 ## Short description
@@ -74,7 +74,7 @@ The second challenge was preserving a useful demo when credentials or the upstre
 
 ## What is next
 
-Before public judging, we will diagnose the Live safety-pause boundary failure without weakening its allowlist, then rerun one budget-controlled synthetic smoke only after the cause is covered by tests. We will deploy the verified implementation, intentionally change Sites from owner-only to public, and smoke-test the public URL on Desktop and Mobile. We will also upload the narrated demo video and publish or privately share the exact verified source commit.
+Before public judging, we will deploy the verified implementation, intentionally change Sites from owner-only to public, and smoke-test the public URL on Desktop and Mobile. After submission, we will diagnose the Live safety-pause boundary failure without weakening its allowlist, then rerun one budget-controlled synthetic smoke only after the cause is covered by tests.
 
 Product follow-up would connect approved public-demo candidates to a signed-in learner's durable review queue with explicit consent, add more synthetic cases only after evidence review, and evaluate learning outcomes. It would not use real patient information or replace clinical judgment.
 

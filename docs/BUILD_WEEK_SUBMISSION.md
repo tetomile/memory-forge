@@ -61,7 +61,7 @@ Gitのinclusive range表記では`ce7eb1f^..d1b1f9d`、直前milestoneとの実�
 ## Submission delivery status
 
 - README、Devpost本文、動画台本は英語で用意する。
-- 公開デモURLと動画URLは未確定で、提出資料では明示的なplaceholderのままにする。source repositoryは`https://github.com/tetomile/memory-forge`である。
+- 公開デモURLは最新Sites deployとpublic smokeの完了までplaceholderとする。動画URLは`https://youtu.be/iciAMPHXoR0`、source repositoryは`https://github.com/tetomile/memory-forge`である。
 - Sitesで現在配備済みなのは`daded7c`のversion 3で、accessはowner-onlyである。
 - `d1b1f9d`はまだSitesへ配備していない。
 - 実GPT-5.6 Live smokeは2026-07-22に2 session（original + 1 retry）を試行した。両方ともinitial phaseはLive/`gpt-5.6-sol`/strict schemaで成功したが、`safety-pause`で`invalid_evidence_boundary`としてfail closedした。5 phase完走ではないため成功扱いにしない。

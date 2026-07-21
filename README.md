@@ -9,7 +9,7 @@ This repository also contains the broader Memory Forge foundation: private PDF i
 ## Submission links
 
 - **Public demo:** `[PLACEHOLDER: PUBLIC_DEMO_URL — the current Sites deployment is owner-only and does not contain d1b1f9d]`
-- **Demo video:** `[PLACEHOLDER: DEMO_VIDEO_URL — upload the final narrated video, no longer than 2:40]`
+- **Demo video:** https://youtu.be/iciAMPHXoR0
 - **Source repository:** https://github.com/tetomile/memory-forge
 
 ## Problem
