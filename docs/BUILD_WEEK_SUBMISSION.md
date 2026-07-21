@@ -1,6 +1,6 @@
 # Memory Forge: Rounds — Build Week submission
 
-更新日: 2026-07-19
+更新日: 2026-07-21
 
 ## Submission summary
 
@@ -30,11 +30,21 @@ Start a Round
 
 Live ModeはGPT-5.6 Solを使用する。APIが利用できない場合は、同じ症例を検証済みの決定論的Fallback Modeで最後まで完走できる。画面は現在のmodeを常に明示し、FallbackをLiveと偽らない。
 
-## What was new during Build Week
+## Commit boundary and what was new
 
-Build Week開始前の基準commitは`490bdae`である。そこまでにMemory Forgeは、PDF抽出、ページ付き根拠、Knowledge Item、複数形式のLearning Object、承認、FSRS、Daily Prescription、Grounded Recall Repairを備えていた。
+Submission Period開始直前の公式baselineは`8c9600b`である。このcommit以前に存在した機能は期間前の作業として扱う。現在の実装`d1b1f9d`までのSubmission Period全体の差分は`8c9600b..d1b1f9d`である。
 
-Build Weekで追加したのは次の縦断体験である。
+`490bdae`はSubmission Period中に作成されたcommitであり、Build Week前のbaselineではない。これはRounds固有作業の直前にある内部milestoneとしてのみ使用する。`8c9600b`より後、`490bdae`までに、Product Events、Onboarding、医学taxonomyと問題形式router、Cause/EffectとCompare/Contrast、生成versioningと医学benchmark、beta readiness検証、Grounded Recall Repairが追加された。
+
+Rounds固有commitは次の5件である。
+
+1. `ce7eb1f` — Rounds MVP scope lock
+2. `2eba31b` — Rounds end-to-end implementation
+3. `dd378a1` — Rounds submission package
+4. `daded7c` — English-first Rounds demo
+5. `d1b1f9d` — bilingual English/Japanese Rounds demo
+
+Gitのinclusive range表記では`ce7eb1f^..d1b1f9d`、直前milestoneとの実差分では`490bdae..d1b1f9d`に相当する。Rounds固有で追加したのは次の縦断体験である。
 
 - 未認証で開始できるRounds専用公開体験
 - 合成症例と短い固定根拠データ
@@ -47,6 +57,15 @@ Build Weekで追加したのは次の縦断体験である。
 - Desktop / Mobileの公開デモE2E
 
 既存の認証済みPDF、RLS、review log、Daily Prescriptionは変更していない。公開デモの候補と予定はブラウザsession内だけに置き、アカウントへ永続化したと表示しない。
+
+## Submission delivery status
+
+- README、Devpost本文、動画台本は英語で用意する。
+- 公開デモURL、動画URL、source repository URLは未確定で、提出資料では明示的なplaceholderのままにする。
+- Sitesで現在配備済みなのは`daded7c`のversion 3で、accessはowner-onlyである。
+- `d1b1f9d`はまだSitesへ配備していない。
+- 実GPT-5.6 Live smokeは未実施であり、成功扱いにしない。
+- 最終動画は[DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md)の英語音声付き2分40秒以内の台本を正とする。
 
 ## Architecture and trust boundary
 

@@ -1,75 +1,101 @@
 # Memory Forge: Rounds verification
 
-検証日: 2026-07-19（Asia/Tokyo）
+検証日: 2026-07-21（Asia/Tokyo）
 
-## Environment
+## Verified target
 
+- Application implementation: `d1b1f9d` — `feat: add bilingual Rounds demo`
+- Locales: English / Japanese
+- Browser projects: Desktop Chrome / Mobile iPhone 13 viewport on Chromium
 - Node.js: 24.14.0（`.nvmrc`）
-- Docker Desktop: 4.81.0
-- Docker Engine: 29.6.1
-- Supabase CLI: 2.109.1（project devDependencyを`npx supabase`で使用）
-- Database: local Supabase only
 - OpenAI API: credential未設定、実呼び出しなし
 - External API cost: $0
+- Submission-material changes only; runtime implementationは`d1b1f9d`から変更していない
 
 ## Implementation boundary
 
-- 合成症例1件、最大5 phase
+- 実在患者情報を含まない合成症例1件、最大5 phase
 - 公開・未認証でFallback Modeを完走可能
 - Live Modeは明示enableとserver-only API keyの両方がある場合だけ選択可能
-- Structured OutputはJSON Schema、Zod、phase allowlistで検証
+- Live出力はstrict JSON Schema、Zod、現在phaseのallowlistで検証
 - phase / branch / risk / evidence validity / review approval / FSRS schedulingは決定論的
-- 公開デモの候補・予定はsession storageのみ。認証済みDBへ保存したと偽装しない
+- 公開デモの候補・予定はbrowser session内だけ。認証済みDBへ保存したと表示しない
 - Supabase schema、RLS、Storage policyへのRounds固有変更なし
 
-## Automated verification
+## Final local quality gate
 
 | Gate | Result |
 | --- | --- |
-| Fresh local Supabase reset | Success — 21 migrations applied from zero |
-| Unit / integration | Success — 58 files, 272 tests |
-| Rounds dedicated Playwright | Success — Desktop + Mobile, 2/2 |
-| Full local Playwright | Success — existing beta flow + Rounds on Desktop + Mobile, 4/4 |
-| TypeScript strict typecheck | Success |
-| ESLint | Success |
-| Production build | Success — `/api/rounds/evaluate` and `/rounds` emitted |
-| Medical regression benchmark | Success — 24/24 |
-| `git diff --check` | Success for implementation commit |
+| `npm run typecheck` | Success |
+| `npm run lint` | Success |
+| `npm run test` | Success — 58 files, 274 tests |
+| `npm run benchmark:medical` | Success — 24/24 |
+| `npm run test:e2e:rounds` | Success — English/Japanese × Desktop/Mobile, 4/4 |
+| `npm run build` | Success — `/api/rounds/evaluate` and `/rounds` emitted |
+| `git diff --check` | Success |
+| Tracked-file secret scan | Success — no private-key or supported credential signatures found |
 
-Playwrightは次を完走した。
+この最終passでは外部APIを呼ばず、Sites deploy、GitHub push、Supabase reset、full beta E2Eは実行していない。Fresh local Supabase reset（21 migrations）と既存beta flowを含むfull local E2Eは2026-07-19の過去検証で成功しているが、今回の最終gateの再実行結果としては数えない。
 
-1. 未認証で`/rounds`を開く
-2. Fallback Modeを明示確認して開始
-3. 自由回答を5 phase入力
-4. missedによるSafety pause分岐
-5. recognized / missedと根拠表示
-6. After-action review
-7. 候補をApprove
-8. approved-onlyで既存FSRS adapterを実行
-9. `Scheduled for future review`を確認
-10. Desktop / Mobile双方で横スクロールなし
+## Rounds browser matrix
 
-Unit / integrationでは、strict response request、invalid outputのfail-closed、未知evidence ID拒否、review candidateの根拠照合、決定論的branch/risk、rate limit、approved-only FSRS schedulingを検証した。通常テストとE2EはOpenAI APIを呼ばない。
+| Locale | Desktop | Mobile | Covered flow |
+| --- | --- | --- | --- |
+| English | Success | Success | Fallback disclosure → 5 free-text phases → Safety pause → AAR → Approve → approved-only FSRS preview |
+| Japanese | Success | Success | Locale switch → same fixed case and Fallback path → AAR → Approve → approved-only FSRS preview |
+
+4 runすべてで未認証`/rounds`、Fallback表示、合成症例の完走、将来復習への予定化、viewportの横スクロールなしを確認した。通常のunit / integration / E2EはOpenAI APIを呼ばない。
+
+Unit / integrationでは、Responses API request shape、invalid outputのfail-closed、未知evidence ID拒否、review candidateの根拠照合、決定論的branch/risk、rate limit、approved-only FSRS schedulingを検証した。これらはadapterとapplication boundaryの検証であり、実GPT-5.6 responseのsmoke testではない。
+
+## Commit boundary
+
+- Submission Period開始直前の公式baseline: `8c9600b`
+- Submission Period全体の実装差分: `8c9600b..d1b1f9d`
+- `490bdae`: Submission Period内のRounds実装前baseline。Build Week前baselineではない
+- Rounds固有commit: `ce7eb1f`、`2eba31b`、`dd378a1`、`daded7c`、`d1b1f9d`
+- Rounds固有のinclusive commit range: `ce7eb1f^..d1b1f9d`
+- Rounds固有のdiff range: `490bdae..d1b1f9d`
 
 ## External verification
 
 ### GPT-5.6 Live Mode
 
-未検証。ローカル環境に`OPENAI_API_KEY`がないため、成功扱いにしていない。実行前にAPI Projectの残予算と上限を確認し、短い5 phase 1回だけでsmokeする。上限見積は通常5 phaseで約`$0.185`、各phaseを1回retryした場合でも約`$0.37`。
+**Not performed.** `OPENAI_API_KEY`を設定せず、OpenAI APIを呼び出していない。したがって実GPT-5.6のsemantic quality、latency、token usage、cost、production runtime behaviorは成功扱いにしない。
+
+実施前に必要なもの:
+
+1. OpenAI Projectの支払設定、残予算、budget alert、model rate limitを確認する。
+2. `OPENAI_API_KEY`をserver-only secretとして設定し、`ROUNDS_LIVE_ENABLED=true`を明示する。
+3. `gpt-5.6-sol`で合成症例1 sessionだけを実行し、5 phase、strict output、mode表示、timeout/error path、概算costを確認する。
+4. raw回答、key、prompt全文、response全文を提出資料やlogへ記録しない。
 
 ### ChatGPT Sites
 
-既存Sites projectはactiveだが、検証時点の公開中versionはBuild Week変更前である。新versionのdeployと公開URL smokeは未実施として扱う。
+- Current deployed version: **version 3**
+- Deployed source commit: **`daded7c`**
+- Access: **owner-only**
+- `d1b1f9d`: **not deployed**
+- Public demo URL: `[PLACEHOLDER: PUBLIC_DEMO_URL]`
+- New deploy in this submission-preparation pass: **not performed**
+- Public-access smoke: **not performed**
 
-OpenAIの2026-07-18更新の案内では、Sitesは有料plan向けpublic betaで、plan別上限までusage includedとされる。上限到達時は新規作成や高usage Siteの公開継続が制限され得る。正確なplan別上限はSites画面で確認する必要があるため、deploy前に現在のworkspace表示を確認する。
+owner-onlyのversion 3を一般公開済みデモとして扱わない。`d1b1f9d`の配備、公開範囲変更、公開URLのDesktop/Mobile smokeが完了するまでproduction/public demoは未検証である。
 
-参照: [Creating and managing ChatGPT Sites](https://help.openai.com/en/articles/20001339)
+### Source sharing and video
+
+- GitHub repository creation/push: not performed
+- Source URL: `[PLACEHOLDER: SOURCE_REPOSITORY_URL]`
+- Final narrated video upload: not performed
+- Video URL: `[PLACEHOLDER: DEMO_VIDEO_URL]`
 
 ## Final judgment
 
-- **Local demo:** Go
-- **Fallback Mode:** Go
-- **Live Mode:** Conditional — real GPT-5.6 smoke未検証
-- **Production/public demo:** Conditional — new Sites version deployとpublic smoke未検証
+- **Local Fallback demo:** Go
+- **English/Japanese Desktop/Mobile:** Go
+- **Deterministic medical benchmark:** Go
+- **GPT-5.6 Live Mode:** No-Go until a real smoke test succeeds
+- **Public Sites demo:** No-Go until `d1b1f9d` is deployed, intentionally made public, and smoke-tested
+- **Final Devpost submission:** No-Go while public demo, video, and source-sharing placeholders remain
 
-コードはproduction build可能で、公開デモの主要体験はDesktop / Mobileで再現できる。実OpenAIと新しい公開deploymentを未実行のまま「完全検証済み」とはしない。
+ローカル提出パッケージは完成状態にできるが、未実施の外部gateを成功とは記録しない。
